@@ -1,5 +1,5 @@
 // 코트핑 서비스워커: 앱 화면(같은 주소의 파일)만 저장해 두고, 외부 API는 항상 실시간으로 받아요.
-const CACHE = 'courtping-v1';
+const CACHE = 'courtping-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -426,6 +426,24 @@
   }
   .install-btn{display:none;margin:0 0 12px;width:100%;padding:10px 12px;border-radius:12px;border:1px dashed var(--ping);background:rgba(0,224,164,.08);color:var(--ping);font-size:12.5px;font-weight:800;font-family:var(--font);cursor:pointer}
 
+
+  .evlist{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,90,110,.25)}
+  .evhead{font-size:11px;font-weight:800;color:var(--sub);margin-bottom:6px}
+  .ev{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px}
+  .ev .evn{flex:1;min-width:0;color:var(--txt)}
+  .ev small{display:block;font-size:10.5px;color:var(--sub);margin-top:1px}
+  .ev em{font-style:normal;font-size:10px;font-weight:800;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.07);color:var(--sub);flex:none}
+  .ev em.big{background:rgba(255,90,110,.18);color:var(--alert)}
+  .evtip{font-size:11px;color:var(--sub);line-height:1.5;margin-top:6px}
+  .feeline{font-size:12px;color:var(--sub);margin-top:8px}
+  .feeline b{color:var(--txt)}
+  .datalist{padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:var(--panel)}
+  .dl-sub{font-size:11px;font-weight:800;color:var(--ping);margin-bottom:4px}
+  .dl{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-bottom:1px solid rgba(39,51,82,.6)}
+  .dl:last-child{border-bottom:none}
+  .dl b{font-size:12px}
+  .dl span{font-size:10.5px;color:var(--sub)}
+
 </style>
 </head>
 <body>
@@ -697,6 +715,13 @@
           <div>
             <div style="font-size:13px"><b>방문 주의 ·</b> 11/27(금) 19:00 KSPO DOME <b>조용필 &amp; 위대한탄생 콘서트</b></div>
             <p style="font-size:11.5px;color:var(--sub);margin-top:4px;line-height:1.5">KSPO DOME 대형 공연일 → 북2문·동1문 일대 극심한 정체 예상. 방문 전 <b style="color:var(--alert)">30분 일찍</b> 출발하세요.</p>
+            <div class="evlist">
+              <div class="evhead">이번 주 올림픽공원 공연</div>
+              <div class="ev"><span>🎤</span><span class="evn">조용필 &amp; 위대한탄생 콘서트<small>KSPO DOME · 11/27(금)~29(일)</small></span><em class="big">대형</em></div>
+              <div class="ev"><span>🎶</span><span class="evn">다이나믹 듀오 〈가끔씩 오래 보자〉<small>올림픽홀 · 11/27(금)~29(일)</small></span><em>중형</em></div>
+              <div class="ev"><span>🎭</span><span class="evn">최현우 30주년 공연 〈LEGACY〉<small>우리금융아트홀 · 11/28~이듬해 1/3</small></span><em>공연중</em></div>
+              <p class="evtip">💡 올림픽공원 공연은 대부분 금·토·일 저녁에 열려요. 이 시간 코트는 지하철로 오는 게 편해요.</p>
+            </div>
           </div>
         </div>
 
@@ -762,101 +787,11 @@
           <div class="pct" style="color:var(--bolt)">보통<br><small style="font-weight:400;opacity:.7">61%</small></div>
         </div>
         <p class="tiny" id="lotNote">혼잡도는 실시간 주차량과 주차장별 실제 만차 기록으로 계산한 추정이에요.</p>
+        <p class="feeline">💳 주차 요금 <b>10분당 600원</b> · 경차·장애인 등 50% 할인</p>
         <button class="btn btn-blue" style="margin-top:12px" id="navBtn" onclick="fireNav()">🧭 내비 길안내 시작</button>
         
 
-        <div class="sechead">더 알아보기</div>
-        <details class="more">
-          <summary><span class="mt"><b>🎫 이번 주 공연 일정</b><span>대형 공연일엔 주변이 막혀요</span></span></summary>
-          <div class="mbody">
-            
-
-        <div class="slot live">
-          <div class="ic">🎤</div>
-          <div class="info"><b>조용필 &amp; 위대한탄생 콘서트</b><span>KSPO DOME · 11/27(금)~29(일)</span></div>
-          <span class="badge b-full">대형·경보</span>
-        </div>
-        <div class="slot">
-          <div class="ic">🎶</div>
-          <div class="info"><b>다이나믹 듀오 〈가끔씩 오래 보자〉</b><span>올림픽홀 · 11/27(금)~29(일)</span></div>
-          <span class="badge b-soon">중형</span>
-        </div>
-        <div class="slot">
-          <div class="ic">🎭</div>
-          <div class="info"><b>최현우 30주년 공연 〈LEGACY〉</b><span>우리금융아트홀 · 11/28~이듬해 1/3</span></div>
-          <span class="badge b-soon">공연중</span>
-        </div>
-        <p class="tiny" style="margin-top:8px">※ 한국체육산업개발 올림픽공원 공연정보. 대형 공연일은 위 방문 경보와 연결돼요.</p>
-          </div>
-        </details>
-        <details class="more">
-          <summary><span class="mt"><b>📢 방문 전 공원 공지</b><span>공사·운영 중단 안내</span></span></summary>
-          <div class="mbody">
-            <div id="parkNews"></div>
-        <p class="tiny">※ 「올림픽공원 핫뉴스 정보」 파일(2026.6.19 기준)에서 방문객 관련 공지만 골랐어요. 최신 공지는 공원 홈페이지에서 확인하세요.</p>
-          </div>
-        </details>
-        <details class="more">
-          <summary><span class="mt"><b>💳 주차 요금 · 매표소</b><span>10분당 600원 · 주차면 2,800여 대</span></span></summary>
-          <div class="mbody">
-            <div>
-                    <div class="stat" style="margin-top:6px"><span>주차면</span><b>2,800여 대</b></div>
-          <div class="stat"><span>일반 승용차</span><b>10분당 600원 (후불)</b></div>
-          <div class="stat"><span>할인</span><b>경차·장애인·저공해 등 50%</b></div>
-          <div class="stat" style="border:none"><span>매표소</span><b>북2문·동2문·남2문·남3문·남4문</b></div>
-          <p class="tiny">※ 한국체육산업개발 「자주 묻는 질문」 공식 답변 기준. 요금은 바뀔 수 있으니 공원 안내를 확인하세요.</p>
-        </div>
-          </div>
-        </details>
-        <details class="more">
-          <summary><span class="mt"><b>🚗 언제 차가 몰릴까</b><span>오전 10~11시가 가장 붐벼요</span></span></summary>
-          <div class="mbody">
-            <div>
-          <p class="dnote">2024년 7월 한 달 입출차 기록 <b>215,528건</b>을 분석했어요. 시간대별로 공원 안에 주차 중인 차량 수(하루 평균)입니다.</p>
-          <div id="occBars"></div>
-          <div class="stat" style="margin-top:8px"><span>하루 평균 입차</span><b>약 6,950대</b></div>
-          <div class="stat"><span>평균 주차 시간 (중앙값)</span><b>74분</b></div>
-          <div class="stat"><span>평일 저녁 6시대 입차</span><b>시간당 약 500대</b></div>
-          <div class="stat" style="border:none"><span>올림픽공원 연간 주차</span><b>2023 94.3만 · 2024 93.0만 · 2025 95.1만 대</b></div>
-          <p class="tiny">※ 「올림픽공원 입출차 정보」(2024.7) · 「월별주차현황」(2023–2025) 집계</p>
-        </div>
-          </div>
-        </details>
-        <details class="more">
-          <summary><span class="mt"><b>🅿️ 주차장별 만차 기록</b><span>P4·P5·P6가 가장 자주 꽉 차요</span></span></summary>
-          <div class="mbody">
-            <div>
-          <p class="dnote">주차장 혼잡도가 바뀐 순간을 기록한 데이터입니다. 기록이 있는 <b>92일 중 62일</b>에 만차가 발생했어요.</p>
-          <div id="lotHist"></div>
-          <div class="dbox">P4·P5·P6가 가장 자주 꽉 차요. 공연일에는 P1A·P1B·P2처럼 원활 기록이 많은 주차장부터 확인하세요.</div>
-          <p class="tiny">※ 「주차장 혼잡도 정보」 2025.2.12~2026.8.12, 상태 변경 기록 699건 집계. 위 실시간 구역별 혼잡도도 이 만차 비율을 가중치로 반영합니다.</p>
-        </div>
-          </div>
-        </details>
-        <details class="more">
-          <summary><span class="mt"><b>🚇 지하철 혼잡 시간</b><span>18~19시 하차가 가장 많아요</span></span></summary>
-          <div class="mbody">
-            <div>
-          
-
-          <div style="font-size:11px;color:var(--mut);margin-bottom:5px">9호선 올림픽공원역 · 하차 일평균(명/시)</div>
-          <div class="sb-row"><span class="sb-t">15–16시</span><div class="sb-track"><div class="sb-fill" style="width:91%"></div></div><span class="sb-v">803</span></div>
-          <div class="sb-row"><span class="sb-t">16–17시</span><div class="sb-track"><div class="sb-fill" style="width:96%"></div></div><span class="sb-v">849</span></div>
-          <div class="sb-row"><span class="sb-t">17–18시</span><div class="sb-track"><div class="sb-fill" style="width:94%"></div></div><span class="sb-v">833</span></div>
-          <div class="sb-row peak"><span class="sb-t">18–19시</span><div class="sb-track"><div class="sb-fill peak" style="width:100%"></div></div><span class="sb-v">887</span></div>
-
-          <div style="background:rgba(255,90,110,.09);border:1px solid rgba(255,90,110,.3);border-radius:11px;padding:10px 12px;margin-top:11px;font-size:12px;line-height:1.55">
-            🔴 <b style="color:var(--alert)">18–19시가 하차 피크</b>(일평균 887명). 이 시간대 예약은 평소보다 혼잡하니 <b>17시 이전·20시 이후</b> 타석/코트를 추천합니다.
-          </div>
-          <div class="stat" style="margin-top:8px"><span>9호선 올림픽공원 연간 하차</span><b>3,424,041명</b></div>
-          <div class="stat"><span>5호선 올림픽공원(한국체대) 연간 하차</span><b>1,782,365명</b></div>
-          <div class="stat" style="border:none"><span>5호선 저녁 하차(18–19시)</span><b>평일 480 · 주말 216명</b></div>
-          <p class="tiny" style="margin-top:7px">※ 서울교통공사 「역별 일별 시간대별 승하차인원」 2025년 1년치에서 올림픽공원 접근역만 추출·집계한 <b>실제 데이터</b>입니다.</p>
-        </div>
-          </div>
-        </details>
         
-        <p class="tiny" style="margin-top:12px">🌦 날씨·미세먼지는 첫 화면에서 볼 수 있어요.</p>
       </section>
 
       <!-- ========== 4. 마이 / 매너 스코어 ========== -->
@@ -916,6 +851,22 @@
             <div><b id="useYear">—</b><span id="useYearLbl">연간 일일입장</span></div>
           </div>
           <p class="use-note">코트 19면에 이만큼의 이용자가 몰려요. 코트핑이 취소표 한 장도 버려지지 않게 하려는 이유예요.</p>
+        </div>
+        <div class="sechead">🗂 코트핑이 쓰는 공공데이터</div>
+        <div class="datalist">
+          <p class="dl-sub">한국체육산업개발(주) 공공데이터</p>
+          <div class="dl"><b>테니스장 이용 정보</b><span>오픈 API 연동 · 이번 달 예약 경쟁도, 이용 현황</span></div>
+          <div class="dl"><b>주차장 혼잡도 정보</b><span>주차장별 혼잡도 계산과 추천</span></div>
+          <div class="dl"><b>올림픽공원 입출차 정보</b><span>시간대별 주차 혼잡 분석</span></div>
+          <div class="dl"><b>월별주차현황</b><span>연간 주차 수요 분석</span></div>
+          <div class="dl"><b>자주 묻는 질문정보</b><span>주차면 2,800대, 주차 요금</span></div>
+          <div class="dl"><b>공연 포스터 정보</b><span>공연 요일·시간대 분석 (금·토·일 저녁)</span></div>
+          <div class="dl"><b>온라인 강습 동영상</b><span>수영 혼자 연습 영상</span></div>
+          <div class="dl"><b>올림픽공원 실시간 주차현황</b><span>실시간 주차 대수</span></div>
+          <p class="dl-sub" style="margin-top:10px">타 기관 연계 데이터</p>
+          <div class="dl"><b>기상청 단기예보 · 강수일수</b><span>날씨, 강수확률, 우천 안내</span></div>
+          <div class="dl"><b>서울교통공사 역별 승하차</b><span>지하철 혼잡, 이동 수단 추천</span></div>
+          <div class="dl"><b>에어코리아 대기오염정보</b><span>미세먼지 (인증키 연결 시)</span></div>
         </div>
       </section>
 
@@ -1956,7 +1907,7 @@
   var LOT_HIST = {"P1A":[27,20,18],"P1B":[31,23,21],"P2":[33,22,26],"P4":[16,29,31],"P5":[13,30,32],"P6":[18,29,35],"P7":[17,8,17],"P8":[12,24,25],"P9":[13,18,19],"P10":[8,12,12],"P11":[9,24,27]};
   function lotScore(h){ var t=h[0]+h[1]+h[2]; return (h[0]*0.3+h[1]*0.7+h[2]*1.0)/t; }
   (function renderLotHist(){
-    var el=document.getElementById('lotHist'); if(!el)return;
+    var el=document.getElementById('lotHist');
     var keys=Object.keys(LOT_HIST).sort(function(a,b){return LOT_HIST[b][2]-LOT_HIST[a][2];});
     var html='<div class="hlegend"><span><i style="background:#ff5a6e"></i>만차</span><span><i style="background:#ffb020"></i>혼잡</span><span><i style="background:#00e0a4"></i>원활</span></div>';
     keys.forEach(function(k,i){
@@ -1965,7 +1916,7 @@
         +'<i style="width:'+(h[2]/t*100)+'%;background:#ff5a6e"></i><i style="width:'+(h[1]/t*100)+'%;background:#ffb020"></i><i style="width:'+(h[0]/t*100)+'%;background:#00e0a4"></i>'
         +'</span><span class="hcnt">만차 '+h[2]+'회</span></div>';
     });
-    el.innerHTML=html;
+    if(el) el.innerHTML=html;
     // 실시간 구역별 추정 가중치를 실제 만차 비율로 교체 (데이터에 있는 구역만)
     var all=[0,0,0]; Object.keys(LOT_HIST).forEach(function(k){for(var j=0;j<3;j++)all[j]+=LOT_HIST[k][j];});
     var base=lotScore(all);
