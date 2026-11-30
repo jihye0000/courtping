@@ -1,0 +1,2359 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>코트핑 CourtPing — 올림픽공원 스마트 코트 레이더</title>
+<meta name="description" content="올림픽공원 공공 체육시설의 빈자리와 같이 칠 사람을 한 번에 찾아 주는 코트핑">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="코트핑">
+<style>
+  :root{
+    --bg:#0b1020; --panel:#121a30; --panel2:#18223d; --line:#273352;
+    --txt:#eaf0ff; --sub:#9fb0d4; --mut:#6b7ba3;
+    --ping:#00e0a4;        /* 빈자리 핑 (민트) */
+    --bolt:#ffb020;        /* 번개 매칭 (앰버) */
+    --alert:#ff5a6e;       /* 경보 (레드) */
+    --blue:#3d8bff;        /* 주차/링크 */
+    --ok:#36d07a;
+    --radius:18px;
+    --font:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Nanum Gothic',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--font); color:var(--txt);
+    background:
+      radial-gradient(900px 600px at 20% -10%,#17224a 0,transparent 55%),
+      radial-gradient(900px 600px at 90% 10%,#0e2a2a 0,transparent 50%),
+      #06090f;
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:28px 14px 60px;
+  }
+
+  /* ===== 상단 타이틀 ===== */
+  .brandbar{display:flex;align-items:center;gap:12px;margin-bottom:18px;text-align:center;flex-direction:column}
+  .logo{font-weight:900;font-size:26px;letter-spacing:-.5px}
+  .logo b{color:var(--ping)}
+  .logo .bolt{color:var(--bolt)}
+  .tagline{color:var(--sub);font-size:13px;max-width:520px;line-height:1.5}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .pill{font-size:11px;color:var(--sub);background:#101a33;border:1px solid var(--line);padding:5px 10px;border-radius:999px}
+  .pill b{color:var(--txt)}
+
+  /* ===== 폰 프레임 ===== */
+  .phone{
+    width:390px; max-width:100%; height:810px; background:var(--bg);
+    border-radius:42px; border:1px solid #2b3a63;
+    box-shadow:0 40px 120px rgba(0,0,0,.6), inset 0 0 0 7px #05070d;
+    position:relative; overflow:hidden; display:flex; flex-direction:column;
+  }
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:140px;height:26px;background:#05070d;border-radius:0 0 16px 16px;z-index:40}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:12px 22px 6px;font-size:12px;color:var(--sub);z-index:5}
+  .statusbar .r{display:flex;gap:6px;align-items:center}
+
+  .appbar{display:flex;align-items:center;justify-content:space-between;padding:4px 18px 12px}
+  .appbar .ttl{font-weight:800;font-size:18px}
+  .appbar .ttl small{display:block;font-size:11px;color:var(--mut);font-weight:600;margin-top:1px}
+  .loc{display:flex;align-items:center;gap:5px;background:#0f1932;border:1px solid var(--line);padding:6px 10px;border-radius:999px;font-size:11px;color:var(--sub)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ping);box-shadow:0 0 0 0 rgba(0,224,164,.6);animation:pulse 1.8s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,224,164,.55)}70%{box-shadow:0 0 0 9px rgba(0,224,164,0)}100%{box-shadow:0 0 0 0 rgba(0,224,164,0)}}
+
+  /* ===== 스크린 영역 ===== */
+  .screens{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 16px 18px;scrollbar-width:thin;scrollbar-color:#2a3860 transparent}
+  .screens::-webkit-scrollbar{width:5px}
+  .screens::-webkit-scrollbar-thumb{background:#2a3860;border-radius:6px}
+  .screen{display:none;animation:fade .28s ease}
+  .screen.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .sechead{font-size:13px;color:var(--sub);margin:16px 2px 9px;font-weight:700;display:flex;align-items:center;gap:7px}
+  .sechead .star{color:var(--bolt)}
+
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .card + .card{margin-top:10px}
+
+  /* 구독 설정 */
+  .seg{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+  .chip{font-size:12px;padding:8px 12px;border-radius:11px;border:1px solid var(--line);background:#0e1730;color:var(--sub);cursor:pointer;transition:.15s;user-select:none}
+  .chip.on{background:rgba(0,224,164,.15);border-color:var(--ping);color:var(--ping);font-weight:700}
+  .chip.bolt.on{background:rgba(255,176,32,.15);border-color:var(--bolt);color:var(--bolt)}
+  .lbl{font-size:11px;color:var(--mut);margin:11px 0 3px;text-transform:uppercase;letter-spacing:.4px}
+  .ntrp-val{font-weight:900;font-size:22px;color:var(--ping)}
+  input[type=range]{width:100%;accent-color:var(--ping);margin-top:4px}
+
+  .btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;border:none;border-radius:13px;padding:13px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font);transition:transform .08s,filter .15s}
+  .btn:active{transform:scale(.98)}
+  .btn-ping{background:linear-gradient(135deg,#00e0a4,#00b6ff);color:#02231c}
+  .btn-bolt{background:linear-gradient(135deg,#ffb020,#ff7a45);color:#2a1800}
+  .btn-blue{background:linear-gradient(135deg,#3d8bff,#6b5cff);color:#fff}
+  .btn-ghost{background:#0f1932;border:1px solid var(--line);color:var(--txt)}
+  .btn-sm{padding:9px 12px;font-size:12px;width:auto;border-radius:10px}
+
+  /* 빈자리 리스트 */
+  .slot{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:#0e1730;margin-top:9px;position:relative;overflow:hidden}
+  .slot.live{border-color:var(--ping);background:linear-gradient(90deg,rgba(0,224,164,.10),#0e1730)}
+  .slot .ic{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:20px;flex:none;background:#122244}
+  .slot .info{flex:1;min-width:0}
+  .slot .info b{font-size:14px}
+  .slot .info span{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}
+  .badge{font-size:10px;font-weight:800;padding:3px 7px;border-radius:7px}
+  .b-live{background:rgba(0,224,164,.18);color:var(--ping)}
+  .b-full{background:rgba(255,90,110,.16);color:var(--alert)}
+  .b-soon{background:rgba(255,176,32,.16);color:var(--bolt)}
+
+  /* 번개 카드 */
+  .bolt-card{background:linear-gradient(135deg,#26200c,#1a1428);border:1px solid #4a3a16;border-radius:16px;padding:14px;position:relative;overflow:hidden}
+  .bolt-card::after{content:"⚡";position:absolute;right:-6px;top:-10px;font-size:70px;opacity:.09}
+  .bolt-head{display:flex;justify-content:space-between;align-items:flex-start}
+  .ntrp-tag{font-size:11px;font-weight:800;color:var(--bolt);background:rgba(255,176,32,.14);padding:4px 9px;border-radius:8px}
+  .avatars{display:flex;margin-top:10px}
+  .av{width:30px;height:30px;border-radius:50%;background:#2a3a66;border:2px solid #1a1428;display:grid;place-items:center;font-size:13px;margin-left:-8px}
+  .av:first-child{margin-left:0}
+  .av.empty{background:#121a30;color:var(--mut);border-style:dashed}
+
+  .match-row{display:flex;align-items:center;gap:11px;padding:11px;border-radius:13px;border:1px solid var(--line);background:#0e1730;margin-top:9px}
+  .match-row .face{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#3d8bff,#6b5cff);display:grid;place-items:center;font-weight:800;flex:none}
+
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  /* 주차 현황 */
+  .alertbar{background:linear-gradient(135deg,#3a0f18,#2a0f22);border:1px solid #6b2031;border-radius:15px;padding:13px;display:flex;gap:11px;align-items:flex-start}
+  .alertbar .ic{font-size:22px}
+  .alertbar b{color:var(--alert)}
+  .lot{display:flex;align-items:center;gap:11px;padding:11px;border-radius:13px;border:1px solid var(--line);background:#0e1730;margin-top:8px}
+  .gauge{flex:1}
+  .gauge .track{height:8px;background:#0a1226;border-radius:6px;overflow:hidden;margin-top:5px}
+  .gauge .fill{height:100%;border-radius:6px}
+  .lot b{font-size:13px}
+  .lot .pct{font-size:12px;font-weight:800;min-width:42px;text-align:right}
+  .reco{border-color:var(--ping) !important;background:linear-gradient(90deg,rgba(0,224,164,.10),#0e1730) !important}
+  .weather{display:flex;align-items:center;gap:12px;padding:13px;border-radius:14px;background:linear-gradient(135deg,#0d1d33,#111a30);border:1px solid var(--line)}
+  /* 지하철 혼잡 미니 막대 */
+  .sb-row{display:flex;align-items:center;gap:9px;margin:5px 0}
+  .sb-row .sb-t{font-size:11px;color:var(--sub);width:48px;flex:none}
+  .sb-track{flex:1;height:14px;background:#0a1226;border-radius:5px;overflow:hidden}
+  .sb-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#3d8bff,#6b5cff)}
+  .sb-fill.peak{background:linear-gradient(90deg,#ff7a45,#ff5a6e)}
+  .sb-row.peak .sb-t{color:var(--alert);font-weight:800}
+  .sb-v{font-size:11px;color:var(--txt);font-weight:700;width:34px;text-align:right;flex:none}
+  .sb-row.peak .sb-v{color:var(--alert)}
+  /* 교통수단 비교 VS 카드 */
+  .vs-wrap{background:linear-gradient(180deg,#141d36,#0f1830);border:1px solid var(--line);border-radius:16px;padding:14px;margin:4px 0 12px}
+  .vs-head{font-size:13px;color:var(--txt);margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .vs-head .tm{margin-left:auto;font-size:10.5px;color:var(--mut);background:#0e1730;border:1px solid var(--line);padding:3px 8px;border-radius:999px}
+  .vs-grid{display:flex;align-items:stretch;gap:8px}
+  .vs-col{flex:1;background:#0e1730;border:1px solid var(--line);border-radius:14px;padding:13px 10px;text-align:center;transition:.2s}
+  .vs-col.win{border-color:var(--ping);background:linear-gradient(180deg,rgba(0,224,164,.12),#0e1730);box-shadow:0 0 0 1px rgba(0,224,164,.3)}
+  .vs-ic{font-size:30px;line-height:1}
+  .vs-name{font-size:13px;font-weight:800;margin-top:5px}
+  .vs-lvl{font-size:19px;font-weight:900;margin-top:7px}
+  .vs-lvl.green{color:#00e0a4}.vs-lvl.amber{color:#ffb020}.vs-lvl.red{color:#ff5a6e}
+  .vs-bar{height:9px;background:#0a1226;border-radius:6px;overflow:hidden;margin:8px 4px 0}
+  .vs-bar .f{height:100%;border-radius:6px}
+  .f.green{background:#00e0a4}.f.amber{background:#ffb020}.f.red{background:#ff5a6e}
+  .vs-desc{font-size:10.5px;color:var(--sub);margin-top:8px;line-height:1.45}
+  .vs-badge{display:inline-block;font-size:9.5px;font-weight:800;color:#02231c;background:var(--ping);padding:2px 7px;border-radius:999px;margin-top:8px}
+  .vs-mid{align-self:center;font-size:12px;font-weight:900;color:var(--mut)}
+  .vs-verdict{margin-top:12px;background:rgba(0,224,164,.08);border:1px solid rgba(0,224,164,.35);border-radius:12px;padding:11px 12px;font-size:12.5px;line-height:1.55;color:var(--txt)}
+  .vs-nav{display:flex;gap:8px;margin-top:10px}
+  .vs-nav .btn{flex:1}
+
+  /* 마이 / 매너 */
+  .score-wrap{text-align:center;padding:18px 0 6px}
+  .ring{width:128px;height:128px;margin:0 auto;position:relative}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .num{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+  .ring .num b{font-size:30px;font-weight:900}
+  .ring .num span{font-size:11px;color:var(--sub)}
+  .badges{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+  .mbadge{flex:1;min-width:92px;text-align:center;padding:12px 6px;border-radius:13px;background:#0e1730;border:1px solid var(--line)}
+  .mbadge .e{font-size:22px}
+  .mbadge small{display:block;font-size:10.5px;color:var(--sub);margin-top:3px}
+  .stat{display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid #1a2440;font-size:13px}
+  .stat:last-child{border:none}
+  .stat span{color:var(--sub)}
+
+  .tiny{font-size:11px;color:var(--mut);line-height:1.5;margin-top:8px}
+
+  /* 하단 탭 */
+  .tabbar{display:flex;background:#0a1020;border-top:1px solid var(--line);padding:9px 6px calc(9px + env(safe-area-inset-bottom));position:relative;z-index:30}
+  .tab{flex:1;background:none;border:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;cursor:pointer;font-family:var(--font);padding:4px}
+  .tab .ti{font-size:21px;line-height:1;filter:grayscale(1) opacity(.7)}
+  .tab.on{color:var(--ping)}
+  .tab.on .ti{filter:none}
+  .tab.on[data-c=bolt]{color:var(--bolt)}
+  .tab.on[data-c=blue]{color:var(--blue)}
+
+  /* 푸시 토스트 */
+  .toast{position:absolute;top:44px;left:12px;right:12px;z-index:60;transform:translateY(-130%);transition:transform .45s cubic-bezier(.2,.9,.3,1.2);pointer-events:none}
+  .toast.show{transform:translateY(0)}
+  .toast.show.go{pointer-events:auto;cursor:pointer}
+  .push{background:rgba(18,26,48,.96);backdrop-filter:blur(8px);border:1px solid var(--ping);border-radius:16px;padding:12px 13px;box-shadow:0 18px 50px rgba(0,0,0,.6);pointer-events:auto;display:flex;gap:11px;align-items:flex-start}
+  .push.boltpush{border-color:var(--bolt)}
+  .push.alertpush{border-color:var(--alert)}
+  .push .pic{width:34px;height:34px;border-radius:9px;background:var(--ping);display:grid;place-items:center;font-size:18px;flex:none;color:#02231c}
+  .push.boltpush .pic{background:var(--bolt);color:#2a1800}
+  .push.alertpush .pic{background:var(--alert);color:#2a0008}
+  .push .ptxt b{font-size:13px;display:block}
+  .push .ptxt p{font-size:11.5px;color:var(--sub);margin-top:2px;line-height:1.45}
+  .push .ptxt .cta{font-size:11px;color:var(--ping);font-weight:800;margin-top:6px;display:inline-block}
+  .push.boltpush .ptxt .cta{color:var(--bolt)}
+  .push .time{font-size:10px;color:var(--mut);margin-left:auto;flex:none}
+
+  /* 모달 */
+  .modal{position:absolute;inset:0;background:rgba(3,6,12,.72);backdrop-filter:blur(3px);z-index:70;display:none;align-items:flex-end;justify-content:center}
+  .modal.show{display:flex}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-top-left-radius:24px;border-top-right-radius:24px;width:100%;padding:20px 18px 24px;animation:up .3s ease}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  .sheet h3{font-size:17px;margin-bottom:4px}
+  .sheet p{font-size:12.5px;color:var(--sub);line-height:1.55}
+  .grip{width:38px;height:4px;background:#39456b;border-radius:3px;margin:0 auto 14px}
+  .chatline{display:flex;gap:8px;margin-top:10px}
+  .chatline .cf{width:30px;height:30px;border-radius:9px;background:#2a3a66;display:grid;place-items:center;font-size:13px;flex:none}
+  .bubble{background:#0e1730;border:1px solid var(--line);padding:9px 11px;border-radius:12px;font-size:12.5px;max-width:78%}
+  .bubble.me{background:rgba(0,224,164,.12);border-color:var(--ping);margin-left:auto}
+  .split{display:flex;justify-content:space-between;background:#0e1730;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;font-size:13px}
+  .split b{color:var(--ping)}
+
+  .hint{text-align:center;color:var(--mut);font-size:11px;margin-top:16px;max-width:390px;line-height:1.6}
+  .kbd{background:#141f3c;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:10px;color:var(--sub)}
+  .foot{margin-top:22px;color:var(--mut);font-size:11px;text-align:center;line-height:1.7;max-width:520px}
+  .foot b{color:var(--sub)}
+  .modebar{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 14px;margin-bottom:12px;font-size:12.5px;font-weight:700;color:var(--sub)}
+  .sw{position:relative;display:inline-block;width:44px;height:24px;flex:none}
+  .sw input{opacity:0;width:0;height:0}
+  .sw .slider{position:absolute;cursor:pointer;inset:0;background:#30406a;border-radius:999px;transition:.2s}
+  .sw .slider:before{content:"";position:absolute;height:18px;width:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .sw input:checked+.slider{background:var(--ping)}
+  .sw input:checked+.slider:before{transform:translateX(20px)}
+  .relbadge{background:rgba(0,224,164,.15);color:#00e0a4;border-radius:6px;padding:1px 6px;font-size:10px}
+  /* 교통 소요시간 */
+  .vs-time{font-size:14px;font-weight:900;color:var(--txt);margin-top:6px}
+  /* 채팅 타이핑 인디케이터 */
+  .typing{display:inline-flex;gap:4px;align-items:center;padding:11px 13px;background:#0e1730;border:1px solid var(--line);border-radius:12px}
+  .typing i{width:6px;height:6px;border-radius:50%;background:var(--mut);display:inline-block;animation:td 1s infinite}
+  .typing i:nth-child(2){animation-delay:.18s}
+  .typing i:nth-child(3){animation-delay:.36s}
+  @keyframes td{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+  .simtag{display:inline-block;font-size:9.5px;font-weight:800;color:var(--bolt);background:rgba(255,176,32,.14);border:1px solid #4a3a16;padding:2px 7px;border-radius:999px;margin-left:6px}
+  /* 매칭 시뮬레이션 단계 */
+  .simstep{display:flex;gap:10px;align-items:center;padding:7px 0}
+  .simdot{width:24px;text-align:center;font-size:15px;flex:none}
+  .simtxt{font-size:12.5px;color:var(--txt)}
+  .dotspin{display:inline-block;width:13px;height:13px;border:2px solid #3a2a0a;border-top-color:#ffb020;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .evalbox{background:#0e1730;border:1px solid var(--line);border-radius:13px;padding:13px;margin-top:6px}
+  .estars{display:flex;gap:6px;font-size:28px;color:#2a3860;cursor:pointer}
+  .estars span{transition:.1s}
+
+  /* ===== 첫 화면: 운동 방식 · 종목 ===== */
+  .q{font-size:15px;font-weight:800;margin:6px 2px 10px;color:var(--txt)}
+  .q small{font-size:11.5px;font-weight:500;color:var(--mut);margin-left:6px}
+  .q + .mode-grid{margin-bottom:20px}
+  .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mode{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 13px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);color:var(--sub);font-family:var(--font);cursor:pointer;transition:border-color .15s,background .15s}
+  .mode b{font-size:16px;color:var(--txt)}
+  .mode span:not(.mode-ic){font-size:11.5px;line-height:1.45}
+  .mode-ic{font-size:22px;margin-bottom:4px}
+  .mode.on[data-mode=solo]{border-color:var(--ping);background:rgba(0,224,164,.08)}
+  .mode.on[data-mode=with]{border-color:var(--bolt);background:rgba(255,176,32,.08)}
+  .mode:focus-visible,.sport:focus-visible,.linkbtn:focus-visible,.cond summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .sport-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .sport{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:13px;border:1.5px solid var(--line);background:#0e1730;color:var(--sub);font-size:11.5px;font-weight:700;font-family:var(--font);cursor:pointer}
+  .sport span{font-size:22px}
+  .sport.on{border-color:var(--ping);color:var(--txt);background:rgba(0,224,164,.10)}
+  body.with-mode .sport.on{border-color:var(--bolt);background:rgba(255,176,32,.10)}
+  .sport:disabled{opacity:.3;cursor:not-allowed}
+  .cond{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:11px 13px}
+  .cond summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer}
+  .cond summary::-webkit-details-marker{display:none}
+  .cond-sum{font-size:12px;color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cond-edit{font-size:11.5px;font-weight:700;color:var(--blue);flex:none}
+  .cond[open] .cond-edit{color:var(--mut)}
+  .cond .lbl{text-transform:none;letter-spacing:0;font-size:11.5px}
+  .list-head{display:flex;justify-content:space-between;align-items:baseline;margin:22px 2px 2px}
+  .list-head b{font-size:14px}
+  .live-count{font-size:13px;font-weight:800;color:var(--ping)}
+  #slotList .slot.full{display:none}
+  #slotList.show-full .slot.full{display:flex}
+  #slotList .slot.hide{display:none !important}
+  .empty-note{font-size:12px;color:var(--sub);line-height:1.6;margin-top:10px;padding:12px;border:1px dashed var(--line);border-radius:12px}
+  .linkbtn{display:block;margin:10px auto 0;background:none;border:none;color:var(--sub);font-size:12px;font-family:var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.screen{animation:none}.dot{animation:none}}
+
+
+  /* ===== 첫 화면 실시간 요약 ===== */
+  .now-head{display:flex;justify-content:space-between;align-items:baseline;margin:2px 2px 8px}
+  .now-head b{font-size:13px;color:var(--sub)}
+  .now-head span{font-size:10.5px;color:var(--mut)}
+  .now-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+  .now{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 11px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--sub);font-family:var(--font);text-align:left;cursor:pointer}
+  .now-ic{font-size:16px}
+  .now b{font-size:14px;color:var(--txt)}
+  .now span:last-child{font-size:10.5px;line-height:1.35}
+  .now:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .src-note{font-size:10.5px;color:var(--mut);margin:2px 2px 0}
+  .src-note.live{color:var(--ping)}
+  .src-note.err{color:var(--alert)}
+
+
+  /* ===== 취소표 대기 순번 ===== */
+  .qbtn{display:flex;flex-direction:column;align-items:center;gap:1px;flex:none;border:1px solid var(--line);background:#0f1932;color:var(--txt);border-radius:10px;padding:6px 9px;font-size:11px;font-weight:800;font-family:var(--font);cursor:pointer}
+  .qbtn .qn{font-size:9.5px;font-weight:700;color:var(--mut)}
+  .qbtn.joined{border-color:var(--ping);color:var(--ping)}
+  .qbtn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .qlist{list-style:none;margin:14px 0 4px;display:flex;flex-direction:column;gap:7px}
+  .qrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0e1730}
+  .qrow .qno{font-size:12px;font-weight:800;color:var(--sub);width:46px;flex:none}
+  .qrow .qwho{flex:1;font-size:13px;font-weight:700}
+  .qrow .qst{font-size:11px;color:var(--mut);text-align:right}
+  .qrow.me{border-color:var(--ping)}
+  .qrow.me .qno{color:var(--ping)}
+  .qrow.turn{border-color:var(--bolt);background:rgba(255,176,32,.08)}
+  .qrow.turn .qst{color:var(--bolt);font-weight:800}
+  .qrow.done{opacity:.45}
+  .qrow.won .qst{color:var(--ping);font-weight:800}
+  .qact{display:flex;gap:8px;margin-top:10px}
+
+
+  .slot.live[role=button]{cursor:pointer}
+  .slot.live[role=button]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .slot.live .badge.b-live::after{content:' · 예약하기 ›'}
+
+
+  /* ===== 번개 매칭 채팅 · 취소 · 무응답 ===== */
+  #modal .sheet{max-height:92%;overflow-y:auto}
+  .rowbtns{display:flex;flex-direction:column;gap:5px;flex:none}
+  .rowbtns .btn{flex:none}
+  #mMsgs{max-height:230px;overflow-y:auto;padding-right:2px}
+  .sysmsg{margin:12px 0 2px;padding:10px 12px;border-radius:12px;font-size:12px;line-height:1.55;background:rgba(255,90,110,.08);border:1px solid rgba(255,90,110,.35);color:var(--txt)}
+  .sysmsg.info{background:rgba(61,139,255,.08);border-color:rgba(61,139,255,.35)}
+  .sysmsg b{display:block;margin-bottom:2px}
+  .chatin{display:flex;gap:7px;margin-top:12px}
+  .chatin input{flex:1;min-width:0;background:#0e1730;border:1px solid var(--line);border-radius:11px;padding:10px 12px;color:var(--txt);font-size:13px;font-family:var(--font)}
+  .chatin input:focus{outline:2px solid var(--blue);outline-offset:1px}
+  .chatin .btn{flex:none;width:auto;padding:10px 14px;font-size:13px}
+  .waitnote{font-size:11px;color:var(--mut);margin-top:6px;min-height:15px}
+  .scen{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  .scen > span{font-size:10.5px;color:var(--mut);margin-right:2px}
+  .scen .chip{font-size:11px;padding:6px 9px}
+  .altrow{display:flex;gap:8px;margin-top:10px}
+
+
+  .pkmini{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 0;padding:10px 12px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--sub);font-size:12px;font-family:var(--font);cursor:pointer;text-align:left}
+  .pkmini b{font-size:13px;color:var(--txt)}
+  .pkmini .pkgo{margin-left:auto;color:var(--blue);font-weight:700;font-size:11.5px}
+  .pkmini:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+
+  .usecard{margin:10px 0 20px;padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:var(--panel)}
+  .use-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .use-top b{font-size:12.5px}
+  .use-top span{font-size:10px;color:var(--mut);text-align:right}
+  .use-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}
+  .use-nums div{display:flex;flex-direction:column;gap:2px}
+  .use-nums b{font-size:16px;color:var(--ping)}
+  .use-nums span{font-size:10.5px;color:var(--sub)}
+  .use-note{font-size:11px;color:var(--mut);line-height:1.5;margin-top:8px}
+
+
+  .srcbadge{font-size:10px;color:var(--ping);font-weight:800;margin-left:4px}
+  .dnote{font-size:11.5px;color:var(--sub);line-height:1.55;margin-bottom:10px}
+  .dbox{background:rgba(255,176,32,.08);border:1px solid rgba(255,176,32,.3);border-radius:11px;padding:10px 12px;margin-top:10px;font-size:12px;line-height:1.55}
+  .hrow{display:grid;grid-template-columns:38px 1fr 64px;gap:8px;align-items:center;margin:5px 0;font-size:11px}
+  .hrow .hname{font-weight:800;color:var(--txt)}
+  .hbar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:#0e1730}
+  .hbar i{display:block;height:100%}
+  .hrow .hcnt{color:var(--sub);text-align:right}
+  .hrow.hot .hname{color:var(--alert)}
+  .hlegend{display:flex;gap:10px;font-size:10px;color:var(--mut);margin-bottom:6px}
+  .hlegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}
+  .obars{display:flex;align-items:flex-end;gap:3px;height:96px;padding-top:6px}
+  .obars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+  .obars i{display:block;width:100%;border-radius:3px 3px 0 0;background:#2a3a66}
+  .obars i.pk{background:var(--blue)}
+  .obars span{font-size:9px;color:var(--mut)}
+  .newsrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#0e1730;margin-top:7px;font-size:12px;color:var(--txt);text-decoration:none}
+  .newsrow small{display:block;font-size:10.5px;color:var(--mut);margin-top:2px}
+  .newsrow .ntag{flex:none;font-size:10px;font-weight:800;padding:3px 7px;border-radius:7px;background:rgba(0,224,164,.14);color:var(--ping)}
+  .newsrow .ntag.old{background:#1a2440;color:var(--mut)}
+  .swimvid{margin-top:10px;padding:11px 12px;border-radius:13px;border:1px solid var(--line);background:var(--panel)}
+  .swimvid b{font-size:12.5px}
+  .swimvid > span{display:block;font-size:10px;color:var(--mut);margin-top:6px}
+  .vidlinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .vidlinks a{font-size:11.5px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:#0e1730;color:var(--txt);text-decoration:none}
+  .vidlinks a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+
+  /* ===== 3번째 페이지 간결화 ===== */
+  .pkline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--sub);margin-bottom:12px}
+  .pkline b{font-size:14px;color:var(--txt)}
+  .dotlive{width:7px;height:7px;border-radius:50%;background:var(--ping);flex:none}
+  .pkst{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:#1b3a5e;color:#8fd8ff}
+  .pkt{font-size:10px;color:var(--mut);margin-left:auto}
+  .more{margin-top:8px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+  .more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;cursor:pointer}
+  .more summary::-webkit-details-marker{display:none}
+  .more summary::after{content:'›';font-size:18px;color:var(--mut);transition:transform .15s}
+  .more[open] summary::after{transform:rotate(90deg)}
+  .more summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .more .mt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .more .mt b{font-size:13px}
+  .more .mt span{font-size:11px;color:var(--sub)}
+  .more .mbody{padding:0 13px 13px}
+  .more .mbody .slot:first-child{margin-top:0}
+
+
+  .compete{margin-top:14px;padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:var(--panel)}
+  .compete p{font-size:12.5px;line-height:1.55;color:var(--txt)}
+  .compete span{display:block;font-size:10px;color:var(--mut);margin-top:5px}
+  .compete.hi{border-color:rgba(255,90,110,.45);background:rgba(255,90,110,.07)}
+  .compete.lo{border-color:rgba(0,224,164,.35)}
+
+
+  /* ===== 웹앱: 휴대폰·설치 실행 시 폰 프레임 없이 전체 화면 ===== */
+  @media (max-width:520px), (display-mode:standalone){
+    body{padding:0;background:var(--bg);min-height:100dvh}
+    .brandbar,.hint,.foot,.notch,.statusbar{display:none !important}
+    .phone{width:100%;max-width:none;height:100dvh;border:none;border-radius:0;box-shadow:none}
+    .appbar{padding-top:calc(12px + env(safe-area-inset-top))}
+    .toast{top:calc(10px + env(safe-area-inset-top))}
+  }
+  .install-btn{display:none;margin:0 0 12px;width:100%;padding:10px 12px;border-radius:12px;border:1px dashed var(--ping);background:rgba(0,224,164,.08);color:var(--ping);font-size:12.5px;font-weight:800;font-family:var(--font);cursor:pointer}
+
+
+  .evlist{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,90,110,.25)}
+  .evhead{font-size:11px;font-weight:800;color:var(--sub);margin-bottom:6px}
+  .ev{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px}
+  .ev .evn{flex:1;min-width:0;color:var(--txt)}
+  .ev small{display:block;font-size:10.5px;color:var(--sub);margin-top:1px}
+  .ev em{font-style:normal;font-size:10px;font-weight:800;padding:2px 7px;border-radius:7px;background:rgba(255,255,255,.07);color:var(--sub);flex:none}
+  .ev em.big{background:rgba(255,90,110,.18);color:var(--alert)}
+  .evtip{font-size:11px;color:var(--sub);line-height:1.5;margin-top:6px}
+  .feeline{font-size:12px;color:var(--sub);margin-top:8px}
+  .feeline b{color:var(--txt)}
+  .datalist{padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:var(--panel)}
+  .dl-sub{font-size:11px;font-weight:800;color:var(--ping);margin-bottom:4px}
+  .dl{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-bottom:1px solid rgba(39,51,82,.6)}
+  .dl:last-child{border-bottom:none}
+  .dl b{font-size:12px}
+  .dl span{font-size:10.5px;color:var(--sub)}
+
+
+  .bk-btns{display:flex;gap:8px;margin-top:14px}
+  .bk-next{margin-top:12px;padding:12px;border-radius:13px;border:1px solid var(--line);background:#0e1730;font-size:12.5px;line-height:1.55}
+  .bk-next b{color:var(--ping)}
+  .bk-next .btn{margin-top:10px}
+  .mybook{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:11px 13px;border-radius:13px;border:1px solid var(--ping);background:rgba(0,224,164,.08)}
+  .mybook .mb-ic{font-size:20px}
+  .mybook .mb-t{flex:1;min-width:0}
+  .mybook b{display:block;font-size:12.5px}
+  .mybook span{font-size:11px;color:var(--sub)}
+  .mybook button{flex:none;background:none;border:none;color:var(--mut);font-size:16px;cursor:pointer;font-family:var(--font)}
+
+
+  /* ===== UX 정리 ===== */
+  .wxfold{border:1px solid var(--line);border-radius:13px;background:var(--panel);margin-bottom:18px}
+  .wxsum{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 13px;cursor:pointer;font-size:13px}
+  .wxsum::-webkit-details-marker{display:none}
+  .wxsum #wxSum{flex:1;min-width:0;color:var(--txt)}
+  .wxmore{font-size:11px;font-weight:700;color:var(--blue);flex:none}
+  .wxfold[open] .wxmore{color:var(--mut)}
+  .wxsum:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .wxbody{padding:0 11px 11px}
+  .wxbody .weather{margin-top:0}
+  .rule{font-size:12px;line-height:1.75;margin-top:7px;color:var(--txt)}
+  .rulemore summary{font-size:11.5px;color:var(--blue);font-weight:700;cursor:pointer;margin-top:6px}
+  .origin{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 10px}
+  .origin .olbl{font-size:11px;color:var(--mut);margin-right:2px}
+  .origin .chip{font-size:11px;padding:5px 9px}
+  .onote{font-size:10.5px;color:var(--mut);margin-top:8px}
+  .ntrp-desc{font-size:11px;color:var(--sub);margin-top:5px}
+  .datalist{padding:2px 0}
+  .dl-sub{font-size:11px;font-weight:800;color:var(--ping);margin-bottom:4px}
+  .dl{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-bottom:1px solid rgba(39,51,82,.6)}
+  .dl:last-child{border-bottom:none}
+  .dl b{font-size:12px}
+  .dl span{font-size:10.5px;color:var(--sub)}
+  #dataModal .sheet,#slotModal .sheet{max-height:90%;overflow-y:auto}
+
+
+  /* ===== 단계형 첫 화면 ===== */
+  .step[hidden]{display:none !important}
+  #stepStart{display:flex;flex-direction:column;justify-content:center;min-height:calc(100dvh - 190px);padding:8px 0 24px}
+  .start-hero{margin-bottom:22px}
+  .start-brand{font-size:11.5px;font-weight:800;color:var(--ping);letter-spacing:.06em}
+  .start-q{font-size:30px;line-height:1.25;margin:8px 0 8px;font-weight:800;letter-spacing:-.02em}
+  .start-sub{font-size:13px;color:var(--sub);line-height:1.5}
+  #stepStart .mode-grid{grid-template-columns:1fr;gap:12px}
+  #stepStart .mode{display:grid;grid-template-columns:48px 1fr;column-gap:14px;row-gap:2px;align-items:center;padding:20px 18px;min-height:96px}
+  #stepStart .mode-ic{font-size:32px;margin:0;grid-row:1 / 3;text-align:center}
+  #stepStart .mode b{font-size:19px;display:block;align-self:end}
+  #stepStart .mode span:not(.mode-ic){align-self:start}
+  #stepStart .mode span:not(.mode-ic){font-size:12.5px}
+  #stepStart .mode:hover{border-color:var(--ping)}
+  .backbtn{background:none;border:none;color:var(--sub);font-size:13px;font-family:var(--font);cursor:pointer;padding:8px 0;margin-bottom:6px}
+  .step-q{font-size:22px;font-weight:800;margin:0 0 4px;letter-spacing:-.01em}
+  .step-sub{font-size:12.5px;color:var(--sub);margin-bottom:14px}
+  .step-hint{font-size:11.5px;color:var(--mut);margin:0 0 8px}
+  #sportNext:disabled{opacity:.4;cursor:not-allowed}
+  .choicebar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;margin-bottom:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:12.5px}
+  .choicebar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .choicebar button{flex:none;background:none;border:none;color:var(--blue);font-weight:800;font-size:12px;font-family:var(--font);cursor:pointer;padding:6px 2px}
+  body.onb .tabbar{display:none}
+  body.onb-start .appbar{display:none}
+  body.onb-start #stepStart{min-height:calc(100dvh - 120px)}
+
+
+  /* 첫 화면: 버튼 두 개만 */
+  body.onb-start #stepStart{min-height:calc(100dvh - 60px);justify-content:center;padding:0}
+  #stepStart .mode span:not(.mode-ic){display:none}
+  #stepStart .mode{grid-template-columns:56px 1fr;min-height:130px;padding:24px 22px;border-radius:22px}
+  #stepStart .mode-ic{grid-row:auto;font-size:40px}
+  #stepStart .mode b{font-size:24px;align-self:center}
+  #stepStart .mode-grid{gap:16px}
+  body.onb-start .brandbar,body.onb-start .hint,body.onb-start .foot{visibility:hidden}
+
+</style>
+</head>
+<body>
+
+  <div class="brandbar">
+    <div class="logo"><b>코트</b><span class="bolt">핑</span> · CourtPing <span class="bolt">⚡</span></div>
+    <div class="tagline">올림픽공원 공공 체육시설의 빈자리와 같이 칠 사람을, 한국체육산업개발 공공데이터로 한 번에 찾아 드려요.</div>
+    <div class="meta">
+      <span class="pill">🏟 <b>실시간 예약현황</b></span>
+      <span class="pill">🅿️ <b>실시간 주차현황</b></span>
+      <span class="pill">🎫 <b>공연정보</b></span>
+      <span class="pill">🌦 <b>날씨·미세먼지</b></span>
+    </div>
+  </div>
+
+  <div class="phone">
+    <div class="notch"></div>
+
+    <!-- 푸시 토스트 -->
+    <div class="toast" id="toast"></div>
+
+    <div class="statusbar">
+      <span id="clock">20:14</span>
+      <div class="r"><span>📶</span><span>🔋 82%</span></div>
+    </div>
+
+    <div class="appbar">
+      <div class="ttl" id="pageTitle">빈자리 핑 레이더<small>올림픽공원 · 실시간 감지중</small></div>
+      <div class="loc"><span class="dot"></span> 송파 · 반경 5km</div>
+    </div>
+
+    <div class="screens" id="screens">
+
+      <!-- ========== 1. 빈자리 핑 레이더 ========== -->
+      <section class="screen active" data-screen="home">
+
+        <!-- STEP 1: 혼자 치기 / 같이 치기 -->
+        <div class="step" id="stepStart">
+
+          <div class="mode-grid" role="radiogroup" aria-label="운동 방식">
+          <button class="mode" data-mode="solo" role="radio" aria-checked="false" onclick="pickMode(this);showStep('sport')">
+            <span class="mode-ic">🙋</span>
+            <b>혼자 치기</b>
+            <span>빈자리만 알려 드려요<br>일행이 있거나 혼자 할 때</span>
+          </button>
+          <button class="mode" data-mode="with" role="radio" aria-checked="false" onclick="pickMode(this);showStep('sport')">
+            <span class="mode-ic">🤝</span>
+            <b>같이 치기</b>
+            <span>빈자리에 더해<br>구력 맞는 파트너까지</span>
+          </button>
+        </div>
+        </div>
+
+        <!-- STEP 2: 종목 -->
+        <div class="step" id="stepSport" hidden>
+          <button class="backbtn" onclick="showStep('start')">‹ 뒤로</button>
+          <h2 class="step-q">어떤 운동을 하세요?</h2>
+          <p class="step-sub" id="stepSportSub"></p>
+          <p class="step-hint">여러 개 고를 수 있어요</p>
+        <div class="sport-grid">
+          <button class="sport on" data-sp="t" data-pair="1" onclick="pickSport(this)"><span>🎾</span>테니스</button>
+          <button class="sport on" data-sp="b" data-pair="1" onclick="pickSport(this)"><span>🏸</span>배드민턴</button>
+          <button class="sport" data-sp="p" data-pair="1" onclick="pickSport(this)"><span>🏓</span>탁구</button>
+          <button class="sport" data-sp="s" data-pair="0" onclick="pickSport(this)"><span>🏊</span>수영</button>
+          <button class="sport" data-sp="g" data-pair="0" onclick="pickSport(this)"><span>⛳</span>골프연습</button>
+        </div>
+        
+        <p class="tiny" id="pairNote" style="display:none">수영·골프연습은 혼자 하는 종목이라 ‘같이 치기’에서는 고를 수 없어요.</p>
+
+        <details class="cond">
+          <summary>
+            <span class="cond-sum" id="condSum">올림픽테니스장 외 1곳 · 평일 야간, 주말 오전 · NTRP 3.0</span>
+            <span class="cond-edit">조건 바꾸기</span>
+          </summary>
+          <div class="lbl">시설</div>
+          <div class="seg" id="facSeg">
+            <span class="chip on" onclick="tog(this);sumCond()">올림픽테니스장</span>
+            <span class="chip on" onclick="tog(this);sumCond()">올림픽공원스포츠센터</span>
+            <span class="chip" onclick="tog(this);sumCond()">올림픽수영장</span>
+          </div>
+          <div class="lbl">희망 시간대</div>
+          <div class="seg" id="timeSeg">
+            <span class="chip" onclick="tog(this);sumCond()">평일 오전</span>
+            <span class="chip on" onclick="tog(this);sumCond()">평일 야간</span>
+            <span class="chip on" onclick="tog(this);sumCond()">주말 오전</span>
+            <span class="chip" onclick="tog(this);sumCond()">주말 야간</span>
+          </div>
+          <div class="lbl" id="lvlLbl">내 구력 (NTRP)</div>
+          <div style="display:flex;align-items:center;gap:12px">
+            <input type="range" min="2" max="4.5" step="0.5" value="3" aria-label="내 구력" oninput="ntrp.textContent=(+this.value).toFixed(1);sumCond()">
+            <span class="ntrp-val"><span id="ntrp">3.0</span></span>
+          </div>
+          <div class="ntrp-desc" id="ntrpDesc">구력 1~2년 · 랠리 가능
+          </div>
+        </details>
+          <button class="btn btn-ping" id="sportNext" style="margin-top:18px" onclick="showStep('main')">다음</button>
+        </div>
+
+        <!-- STEP 3: 메인 -->
+        <div class="step" id="stepMain" hidden>
+          <div class="choicebar"><span id="choiceTxt"></span><button onclick="showStep('start')">바꾸기</button></div>
+          <div class="mybook" id="myBook" style="display:none"><span class="mb-ic">✅</span><span class="mb-t"><b id="myBookT"></b><span id="myBookS"></span></span><button aria-label="내 예약 지우기" onclick="clearMyBook()">✕</button></div>
+        <button class="install-btn" id="installBtn">📲 홈 화면에 코트핑 설치하기</button>
+          <div class="now-head"><b>지금 올림픽공원</b><span id="nowTime">불러오는 중</span></div>
+        <details class="wxfold">
+          <summary class="wxsum"><span id="wxSum">날씨 불러오는 중…</span><span class="wxmore">자세히</span></summary>
+          <div class="wxbody">
+        <div class="weather">
+          <div style="font-size:34px" id="wxIcon">⏳</div>
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:7px">
+              <b style="font-size:17px" id="wxTemp">—°</b>
+              <span id="wxDesc" style="font-size:12px;color:var(--sub)">현재 올림픽공원 날씨 불러오는 중…</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--sub);margin-top:4px" id="wxSub">실외 코트 예약 2시간 전 강수 예보 시 자동 알림</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="fireRain()">알림</button>
+        </div>
+        <div style="font-size:10px;color:var(--mut);margin-top:8px;display:flex;align-items:center;gap:6px">
+          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00e0a4;box-shadow:0 0 7px #00e0a4;animation:blink 1.1s infinite"></span>
+          <span id="wxStat">LIVE · 올림픽공원 좌표 실시간 날씨 API</span><span id="wxSrc"></span>
+        </div>
+        <div class="aq-row" style="display:flex;gap:9px;margin-top:10px">
+          <div style="flex:1;background:linear-gradient(135deg,#0d1d33,#111a30);border:1px solid var(--line);border-radius:14px;padding:12px">
+            <div style="font-size:10.5px;color:var(--sub);display:flex;align-items:center;gap:5px">😷 미세먼지 <span style="color:var(--mut)">PM10/2.5</span></div>
+            <div style="display:flex;align-items:baseline;gap:6px;margin-top:5px">
+              <b style="font-size:19px" id="aqGrade">—</b>
+              <span style="font-size:11px;color:var(--sub)" id="aqVal">불러오는 중…</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--sub);margin-top:4px" id="aqMsg">야외 운동 적합도 분석 중</div>
+          </div>
+          <div style="flex:1;background:linear-gradient(135deg,#1a1630,#141029);border:1px solid var(--line);border-radius:14px;padding:12px">
+            <div style="font-size:10.5px;color:var(--sub)">🌇 일몰 · 야외 조명</div>
+            <div style="display:flex;align-items:baseline;gap:6px;margin-top:5px">
+              <b style="font-size:19px" id="sunVal">—:—</b>
+              <span style="font-size:11px;color:var(--sub)">일몰</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--sub);margin-top:4px" id="sunMsg">야외 코트 이용 가능 시간 분석 중</div>
+          </div>
+        </div>
+        <p class="tiny" id="rainNorm" style="display:none"></p>
+          </div>
+        </details>
+          <div class="swimvid" id="swimVid" style="display:none">
+          <b>🏊 혼자 연습할 때 보는 수영 강습 영상</b>
+          <div class="vidlinks" id="vidLinks"></div>
+          <span>한국체육산업개발 온라인 강습 동영상</span>
+        </div>
+          <div class="compete" id="compete" style="display:none">
+          <p id="competeMsg"></p>
+          <span id="competeSrc"></span>
+        </div>
+        <button class="btn btn-ping" id="subBtn" style="margin-top:14px" onclick="subscribeHome()">🔔 빈자리 알림 받기</button>
+        <p class="tiny" id="subNote">마감이던 자리가 예약 가능으로 바뀌면 바로 알려 드려요.</p>
+
+        <div class="list-head">
+          <b>지금 예약 가능한 자리</b>
+          <span class="live-count" id="liveCount">2곳</span>
+        </div>
+        <p class="src-note" id="srcNote">예시 화면이에요 · 실시간 예약현황은 연결 준비 중</p>
+        <div id="slotList">
+          <div class="slot live" data-sp="t" role="button" tabindex="0" onclick="openSlot(this)">
+            <div class="ic">🎾</div>
+            <div class="info"><b>테니스 실외 3코트</b><span>오늘 20:00 – 22:00 · 하드코트</span></div>
+            <span class="badge b-live">빈자리 1</span>
+          </div>
+          <div class="slot live" data-sp="b" role="button" tabindex="0" onclick="openSlot(this)">
+            <div class="ic">🏸</div>
+            <div class="info"><b>배드민턴 B2코트</b><span>오늘 20:00 – 21:00 · 스포츠센터</span></div>
+            <span class="badge b-live">빈자리 2</span>
+          </div>
+          <div class="slot" data-sp="s">
+            <div class="ic">🏊</div>
+            <div class="info"><b>올림픽수영장 레인 5</b><span>오늘 19:00 – 20:00 · 자유수영</span></div>
+            <span class="badge b-soon">곧 취소 예상</span>
+          </div>
+          <div class="slot full" data-id="탁구 4번 테이블|오늘 21:00 – 22:00 · 스포츠센터" data-sp="p">
+            <div class="ic">🏓</div>
+            <div class="info"><b>탁구 4번 테이블</b><span>오늘 21:00 – 22:00 · 스포츠센터</span></div>
+            <button class="qbtn" onclick="openQueue(this)"><span class="qn">마감</span>대기 신청</button>
+          </div>
+          <div class="slot full" data-id="테니스 실외 7코트|내일 07:00 – 09:00 · 클레이" data-sp="t">
+            <div class="ic">🎾</div>
+            <div class="info"><b>테니스 실외 7코트</b><span>내일 07:00 – 09:00 · 클레이</span></div>
+            <button class="qbtn" onclick="openQueue(this)"><span class="qn">마감</span>대기 신청</button>
+          </div>
+          <div class="slot full" data-id="배드민턴 A1코트|내일 10:00 – 11:00 · 스포츠센터" data-sp="b">
+            <div class="ic">🏸</div>
+            <div class="info"><b>배드민턴 A1코트</b><span>내일 10:00 – 11:00 · 스포츠센터</span></div>
+            <button class="qbtn" onclick="openQueue(this)"><span class="qn">마감</span>대기 신청</button>
+          </div>
+        </div>
+        <p class="empty-note" id="emptyNote" style="display:none">고른 종목에는 지금 비어 있는 자리가 없어요. 알림을 받아 두면 자리가 나는 순간 알려 드려요.</p>
+        <button class="linkbtn" id="fullToggle" onclick="toggleFull()">마감된 자리 보기 · 대기 신청</button>
+
+        <button class="btn btn-ghost" style="margin-top:14px" onclick="firePing()">🧪 취소표 알림 체험하기</button>
+        </div>
+      </section>
+
+      <!-- ========== 2. NTRP 번개 매칭 ========== -->
+      <section class="screen" data-screen="match">
+        <div class="modebar">
+          <span>⚡ 번개 매칭 알림 받기 <span style="font-weight:400;color:var(--mut)">· 혼자/가족 중심이면 끄기</span></span>
+          <label class="sw"><input type="checkbox" checked onchange="matchToggle(this)"><span class="slider"></span></label>
+        </div>
+        <div id="matchOff" style="display:none;background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;color:var(--mut);font-size:12.5px;line-height:1.7">🔕 번개 매칭 알림이 꺼져 있습니다.<br>빈자리 핑·주차·기상 기능은 그대로 사용됩니다.<br><span style="color:var(--sub)">파트너가 필요할 때 위 스위치를 켜세요.</span></div>
+        <div class="bolt-card" id="boltCard" style="display:none">
+          <div class="bolt-head">
+            <div>
+              <b style="font-size:15px">⚡ 내 번개 모집방</b>
+              <div style="font-size:11.5px;color:var(--sub);margin-top:3px">실외 3코트 · 오늘 20:00–22:00</div>
+            </div>
+            <span class="ntrp-tag">NTRP 2.5–3.5</span>
+          </div>
+          <div style="font-size:12px;color:var(--sub);margin-top:10px">복식 게스트 · 2명 모집</div>
+          <div class="avatars">
+            <div class="av">나</div>
+            <div class="av">민</div>
+            <div class="av empty">+</div>
+            <div class="av empty">+</div>
+          </div>
+          <div style="font-size:11px;color:var(--bolt);margin-top:9px">🔎 구력 맞는 주변 대기자 8명에게 타깃 알림 발송됨</div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <b style="font-size:13px">취소표 잡았다면? 원클릭으로 파트너 호출</b>
+          <div class="lbl">경기 방식</div>
+          <div class="seg">
+            <span class="chip bolt on" onclick="togOne(this)">단식</span>
+            <span class="chip bolt" onclick="togOne(this)">남복</span>
+            <span class="chip bolt" onclick="togOne(this)">여복</span>
+            <span class="chip bolt" onclick="togOne(this)">혼복</span>
+          </div>
+          <div class="lbl">모집 인원</div>
+          <div class="seg">
+            <span class="chip bolt on" onclick="togOne(this)">1명</span>
+            <span class="chip bolt" onclick="togOne(this)">2명</span>
+            <span class="chip bolt" onclick="togOne(this)">3명</span>
+          </div>
+          <div class="lbl">상대 성별 조건</div>
+          <div class="seg">
+            <span class="chip bolt on" onclick="togOne(this)">무관</span>
+            <span class="chip bolt" onclick="togOne(this)">남성만</span>
+            <span class="chip bolt" onclick="togOne(this)">여성만</span>
+          </div>
+          <div class="lbl">희망 상대 구력 (내 기준 ±0.5)</div>
+          <div class="seg"><span class="chip bolt on">NTRP 2.5 – 3.5</span></div>
+          <button class="btn btn-bolt" style="margin-top:14px" onclick="fireBolt()">⚡ 파트너 바로 구하기 (번개 모집)</button>
+        </div>
+
+        <div class="sechead"><span class="star">★</span> 내 종목·구력에 맞는 번개 모집방</div>
+        <div class="match-row">
+          <div class="face">J</div>
+          <div style="flex:1">
+            <b style="font-size:13px">🎾 정우성 · NTRP 3.0</b>
+            <div style="font-size:11.5px;color:var(--sub);margin-top:2px">테니스 실외 5코트 · 오늘 20:00 · 복식 1명 🔥</div>
+            <div style="font-size:10.5px;margin-top:5px;display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span style="color:#ffb020">★ 4.9</span><span style="color:var(--mut)">매칭 32회</span><span style="color:var(--mut)">평가 28건</span><span style="color:#00e0a4">노쇼 0%</span><span class="relbadge">🏅 우수 스포츠맨</span></div>
+          </div>
+          <div class="rowbtns"><button class="btn btn-ghost btn-sm" onclick="chatDirect('정우성','NTRP 3.0','테니스 실외 5코트 20:00')">채팅</button><button class="btn btn-bolt btn-sm" onclick="openChat('정우성','NTRP 3.0','테니스 실외 5코트 20:00')">수락</button></div>
+        </div>
+        <div class="match-row">
+          <div class="face" style="background:linear-gradient(135deg,#ffb020,#ff7a45)">K</div>
+          <div style="flex:1">
+            <b style="font-size:13px">🏸 김배움 · 중급</b>
+            <div style="font-size:11.5px;color:var(--sub);margin-top:2px">배드민턴 B2코트 · 오늘 20:00 · 복식 게스트 🔥</div>
+            <div style="font-size:10.5px;margin-top:5px;display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span style="color:#ffb020">★ 4.3</span><span style="color:var(--mut)">매칭 9회</span><span style="color:var(--mut)">평가 7건</span><span style="color:#ffb020">⚠ 노쇼 11%</span></div>
+          </div>
+          <div class="rowbtns"><button class="btn btn-ghost btn-sm" onclick="chatDirect('김배움','배드민턴 중급','배드민턴 B2코트 20:00')">채팅</button><button class="btn btn-bolt btn-sm" onclick="openChat('김배움','배드민턴 중급','배드민턴 B2코트 20:00')">수락</button></div>
+        </div>
+        <div class="match-row">
+          <div class="face" style="background:linear-gradient(135deg,#00e0a4,#00b6ff)">S</div>
+          <div style="flex:1">
+            <b style="font-size:13px">손예진 · NTRP 2.5</b>
+            <div style="font-size:11.5px;color:var(--sub);margin-top:2px">실내 2코트 · 내일 07:00 · 단식</div>
+            <div style="font-size:10.5px;margin-top:5px;display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span style="color:#ffb020">★ 4.8</span><span style="color:var(--mut)">매칭 11회</span><span style="color:var(--mut)">평가 9건</span><span style="color:#00e0a4">노쇼 0%</span><span class="relbadge" style="background:rgba(61,139,255,.15);color:#7fb5e8">신규 신뢰</span></div>
+          </div>
+          <div class="rowbtns"><button class="btn btn-ghost btn-sm" onclick="chatDirect('손예진','NTRP 2.5','실내 2코트 07:00')">채팅</button><button class="btn btn-bolt btn-sm" onclick="openChat('손예진','NTRP 2.5','실내 2코트 07:00')">수락</button></div>
+        </div>
+      </section>
+
+      <!-- ========== 3. 주차·인파·기상 ========== -->
+      <section class="screen" data-screen="park">
+        <div class="alertbar">
+          <div class="ic">🚨</div>
+          <div>
+            <div style="font-size:13px"><b>방문 주의 ·</b> 11/27(금) 19:00 KSPO DOME <b>조용필 &amp; 위대한탄생 콘서트</b></div>
+            <p style="font-size:11.5px;color:var(--sub);margin-top:4px;line-height:1.5">KSPO DOME 대형 공연일 → 북2문·동1문 일대 극심한 정체 예상. 방문 전 <b style="color:var(--alert)">30분 일찍</b> 출발하세요.</p>
+            <div class="evlist">
+              <div class="evhead">이번 주 올림픽공원 공연</div>
+              <div class="ev"><span>🎤</span><span class="evn">조용필 &amp; 위대한탄생 콘서트<small>KSPO DOME · 11/27(금)~29(일)</small></span><em class="big">대형</em></div>
+              <div class="ev"><span>🎶</span><span class="evn">다이나믹 듀오 〈가끔씩 오래 보자〉<small>올림픽홀 · 11/27(금)~29(일)</small></span><em>중형</em></div>
+              <div class="ev"><span>🎭</span><span class="evn">최현우 30주년 공연 〈LEGACY〉<small>우리금융아트홀 · 11/28~이듬해 1/3</small></span><em>공연중</em></div>
+              <p class="evtip">💡 올림픽공원 공연은 대부분 금·토·일 저녁에 열려요. 이 시간 코트는 지하철로 오는 게 편해요.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== 예매 후 : 지하철 vs 자차 비교 ===== -->
+        <div class="vs-wrap">
+          <div class="vs-head"><b>지금 어떻게 갈까요?</b><span class="tm" id="vsTime">—시 기준</span></div>
+          <div class="origin" id="originSeg">
+            <span class="olbl">출발지</span>
+            <span class="chip on" data-o="jamsil" onclick="pickOrigin(this)">잠실역</span>
+            <span class="chip" data-o="gangnam" onclick="pickOrigin(this)">강남역</span>
+            <span class="chip" data-o="konkuk" onclick="pickOrigin(this)">건대입구</span>
+            <span class="chip" data-o="me" onclick="pickOrigin(this)">📍 내 위치</span>
+          </div>
+          <div class="vs-grid">
+            <div class="vs-col" id="vsSub">
+              <div class="vs-ic">🚇</div>
+              <div class="vs-name">지하철</div>
+              <div class="vs-time" id="vsSubTime">약 —분</div>
+              <div class="vs-lvl" id="vsSubLvl">—</div>
+              <div class="vs-bar"><div class="f" id="vsSubFill" style="width:0%"></div></div>
+              <div class="vs-desc" id="vsSubDesc">9호선 올림픽공원역 하차</div>
+            </div>
+            <div class="vs-mid">VS</div>
+            <div class="vs-col" id="vsCar">
+              <div class="vs-ic">🚗</div>
+              <div class="vs-name">자가용</div>
+              <div class="vs-time" id="vsCarTime">약 —분</div>
+              <div class="vs-lvl" id="vsCarLvl">—</div>
+              <div class="vs-bar"><div class="f" id="vsCarFill" style="width:0%"></div></div>
+              <div class="vs-desc" id="vsCarDesc">올림픽공원 실시간 주차</div>
+            </div>
+          </div>
+          <div class="vs-verdict" id="vsVerdict">교통·주차 데이터를 분석해 더 빠른 방법을 추천합니다.</div>
+          <p class="onote" id="originNote">잠실역 출발 기준 예상 시간이에요. 실제 교통 상황에 따라 달라질 수 있어요.</p>
+          <div class="vs-nav">
+            <button class="btn btn-ghost btn-sm" onclick="navSub()">🚇 지하철 길찾기</button>
+            <button class="btn btn-blue btn-sm" onclick="fireNav()">🚗 자차 길찾기</button>
+          </div>
+        </div>
+
+        <div class="sechead">🅿️ 어디에 주차할까요?</div>
+
+        <div class="pkline" id="liveApi"><span class="dotlive"></span><span>올림픽공원 전체 주차</span><b id="pkNum">불러오는 중</b><span id="pkStat" class="pkst">조회 중</span><span id="pkTime" class="pkt"></span><span id="pkRaw" hidden></span></div>
+
+        <div class="lbl" style="margin-top:2px">어디로 가세요?</div>
+        <div class="seg" style="margin-bottom:6px">
+          <span class="chip on" onclick="pickFac(this,'tennis')">🎾 테니스장</span>
+          <span class="chip" onclick="pickFac(this,'swim')">🏊 수영장</span>
+          <span class="chip" onclick="pickFac(this,'center')">⛳ 스포츠센터(골프·탁구)</span>
+        </div>
+        <div id="recoBanner" style="background:rgba(0,224,164,.08);border:1px solid rgba(0,224,164,.35);border-radius:12px;padding:11px 13px;margin-bottom:10px;font-size:12.5px;line-height:1.55;color:var(--txt)"></div>
+
+        <div class="lot" id="lotP1" data-w="1.40" data-gate="동1문" data-occ="100" data-lat="37.5188" data-lng="127.1295">
+          <div style="width:34px;text-align:center;font-weight:800">P1</div>
+          <div class="gauge"><b>동1문 (공연장 인접)</b><div class="track"><div class="fill" style="width:100%;background:var(--alert)"></div></div></div>
+          <div class="pct" style="color:var(--alert)">만차</div>
+        </div>
+        <div class="lot" id="lotP2" data-w="1.25" data-gate="북2문" data-occ="93" data-lat="37.5235" data-lng="127.1232">
+          <div style="width:34px;text-align:center;font-weight:800">P2</div>
+          <div class="gauge"><b>북2문</b><div class="track"><div class="fill" style="width:93%;background:var(--alert)"></div></div></div>
+          <div class="pct" style="color:var(--alert)">혼잡<br><small style="font-weight:400;opacity:.7">93%</small></div>
+        </div>
+        <div class="lot" id="lotP5" data-w="0.75" data-gate="남2문" data-occ="38" data-lat="37.5162" data-lng="127.1205">
+          <div style="width:34px;text-align:center;font-weight:800">P5</div>
+          <div class="gauge"><b>남2문 (테니스장 인접)</b><div class="track"><div class="fill" style="width:38%;background:var(--ping)"></div></div></div>
+          <div class="pct" style="color:var(--ping)">여유<br><small style="font-weight:400;opacity:.7">38%</small></div>
+        </div>
+        <div class="lot" id="lotP3" data-w="0.95" data-gate="남4문" data-occ="61" data-lat="37.5158" data-lng="127.1258">
+          <div style="width:34px;text-align:center;font-weight:800">P3</div>
+          <div class="gauge"><b>남4문 (수영장 인접)</b><div class="track"><div class="fill" style="width:61%;background:var(--bolt)"></div></div></div>
+          <div class="pct" style="color:var(--bolt)">보통<br><small style="font-weight:400;opacity:.7">61%</small></div>
+        </div>
+        <p class="tiny" id="lotNote">혼잡도는 실시간 주차량과 주차장별 실제 만차 기록으로 계산한 추정이에요.</p>
+        <p class="feeline">💳 주차 요금 <b>10분당 600원</b> · 경차·장애인 등 50% 할인</p>
+        <button class="btn btn-blue" style="margin-top:12px" id="navBtn" onclick="fireNav()">🧭 내비 길안내 시작</button>
+        
+
+        
+      </section>
+
+      <!-- ========== 4. 마이 / 매너 스코어 ========== -->
+      <section class="screen" data-screen="my">
+        <div class="card">
+          <div class="score-wrap">
+            <div class="ring">
+              <svg width="128" height="128" viewBox="0 0 128 128">
+                <circle cx="64" cy="64" r="56" fill="none" stroke="#1a2440" stroke-width="11"/>
+                <circle cx="64" cy="64" r="56" fill="none" stroke="#00e0a4" stroke-width="11" stroke-linecap="round" stroke-dasharray="351.8" stroke-dashoffset="35" />
+              </svg>
+              <div class="num"><b>92</b><span>매너 스코어</span></div>
+            </div>
+            <div style="margin-top:8px;font-size:12px;color:var(--sub)">상위 <b style="color:var(--ping)">7%</b> · 매칭 우선권 보유</div>
+          </div>
+          <div class="badges">
+            <div class="mbadge"><div class="e">🏅</div><small>우수 스포츠맨</small></div>
+            <div class="mbadge"><div class="e">⏱</div><small>시간 준수 100%</small></div>
+            <div class="mbadge"><div class="e">🤝</div><small>매칭 48회</small></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <b style="font-size:13px" id="profTitle">내 테니스 프로필</b>
+          <div style="margin-top:8px">
+            <div class="stat"><span id="profLvlL">NTRP 구력</span><b id="profLvlV">3.0</b></div>
+            <div class="stat"><span>매칭 횟수 · 받은 평가</span><b>48회 · 42건</b></div>
+            <div class="stat"><span>국민체력100 등급</span><b style="color:var(--ping)">2등급 · 맞춤 강좌 큐레이션</b></div>
+            <div class="stat"><span>구력 정확도 평가</span><b>4.8 / 5.0</b></div>
+            <div class="stat"><span>노쇼 패널티</span><b style="color:var(--ok)">없음</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <b style="font-size:13px">🛡 매너 규정</b>
+          <p class="rule">• 연락 없이 노쇼하면 <b style="color:var(--alert)">2주간 번개 알림 제한</b><br>• 코트 도착은 GPS·QR 체크인으로 확인<br>• 평가는 양쪽이 모두 낸 뒤에 공개</p>
+          <details class="rulemore">
+            <summary>자세히 보기</summary>
+            <p class="tiny" style="margin-top:7px">경기 후 파트너의 구력 정확도·시간 준수·코트 매너를 서로 평가해요. 한쪽만 평가하면 상대 점수는 보이지 않아, 보복성 낮은 평가를 막아요. 체크인하지 않으면 상대 평가와 관계없이 노쇼로 기록돼요. 매너 좋은 이용자에게는 ‘우수 스포츠맨’ 뱃지와 매칭 우선권을 드려요.</p>
+          </details>
+        </div>
+
+        <div class="sechead">💪 체력 등급 맞춤 강좌 추천</div>
+        <div class="slot">
+          <div class="ic" id="courseIc">🎾</div>
+          <div class="info"><b id="courseName">테니스 강좌 · 올림픽테니스장</b><span id="courseSub">체력 2등급 추천 · 한국체육산업개발 강좌 정보</span></div>
+          <button class="btn btn-ping btn-sm">신청</button>
+        </div>
+      
+      
+        <button class="linkbtn" style="margin-top:16px" onclick="document.getElementById('dataModal').classList.add('show')">ℹ️ 이 앱이 쓰는 공공데이터</button>
+      </section>
+
+    </div><!-- /screens -->
+
+    <!-- 하단 탭 -->
+    <nav class="tabbar">
+      <button class="tab on" data-go="home"  data-c="ping" onclick="go(this)"><span class="ti">📡</span>빈자리레이더</button>
+      <button class="tab" data-go="match" data-c="bolt" onclick="go(this)"><span class="ti">⚡</span>번개매칭</button>
+      <button class="tab" data-go="park"  data-c="blue" onclick="go(this)"><span class="ti">🅿️</span>주차·교통</button>
+      <button class="tab" data-go="my"    data-c="ping" onclick="go(this)"><span class="ti">🏅</span>마이</button>
+    </nav>
+
+    <!-- 매칭 흐름 시뮬레이션 모달 -->
+    <div class="modal" id="modal" onclick="if(event.target===this)closeModal()">
+      <div class="sheet">
+        <div class="grip"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3 id="mName">매칭 진행</h3>
+          <span class="simtag">시뮬레이션 데모</span>
+        </div>
+        <div id="mStage"></div>
+        <div id="mChat" style="display:none"></div>
+        <div id="mSettle" style="display:none">
+          <div class="split"><span>코트 예약비 N분의 1 정산</span><b id="mFee">14,000원 → 7,000원</b></div>
+          <button class="btn btn-bolt" onclick="goEval()">송금 완료 · 경기 후 평가하기</button>
+        </div>
+        <div id="mEval" style="display:none"></div>
+        <p class="tiny" style="text-align:center;margin-top:10px">실서비스에선 Firebase FCM 푸시·Firestore 실시간 DB로 구현됩니다 · 표시 인물·문구는 데모 데이터</p>
+      </div>
+    </div>
+
+    <!-- 취소표 대기 순번 -->
+    <div class="modal" id="qModal" onclick="if(event.target===this)closeQueue()">
+      <div class="sheet">
+        <div class="grip"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h3 id="qTitle">대기 순번</h3>
+          <span class="simtag">시뮬레이션 데모</span>
+        </div>
+        <p id="qSub">취소표가 나오면 순번대로 한 명씩 먼저 알려 드려요.</p>
+        <ol class="qlist" id="qList"></ol>
+        <div id="qAct"></div>
+        <p class="tiny" style="margin-top:10px">실제 예약은 공식 예약 페이지에서 진행돼요. 지금은 코트핑 알림을 순번대로 보내는 단계이고, 순번 동안 다른 사람이 예약하지 못하게 잡아 두려면 운영기관의 대기 예약 연동이 필요해요. 데모에서는 10분을 10초로 줄였어요.</p>
+      </div>
+    </div>
+
+    <!-- 공식 페이지에서 돌아왔을 때: 예약 확인 -->
+    <div class="modal" id="bookModal" onclick="if(event.target===this)bookLater()">
+      <div class="sheet">
+        <div class="grip"></div>
+        <h3>예약하셨나요?</h3>
+        <p id="bookInfo" style="margin-top:4px"></p>
+        <div class="bk-btns">
+          <button class="btn btn-ghost" onclick="bookFail()">못 했어요</button>
+          <button class="btn btn-ping" onclick="bookDone()">예약 완료했어요</button>
+        </div>
+        <div id="bookNext"></div>
+        <button class="linkbtn" onclick="bookLater()">나중에 알려 줄게요</button>
+      </div>
+    </div>
+
+    <div class="modal" id="dataModal" onclick="if(event.target===this)this.classList.remove('show')">
+      <div class="sheet">
+        <div class="grip"></div>
+        <h3>코트핑이 쓰는 공공데이터</h3>
+        <div class="datalist" style="margin-top:10px">
+          <p class="dl-sub">한국체육산업개발(주)</p>
+          <div class="dl"><b>테니스장 이용 정보</b><span>이번 달 예약 경쟁도 (실시간 연동)</span></div>
+          <div class="dl"><b>올림픽공원 실시간 주차현황</b><span>실시간 주차 대수</span></div>
+          <div class="dl"><b>주차장 혼잡도 정보 · 입출차 정보 · 월별주차현황</b><span>주차장 추천, 혼잡 시간 분석</span></div>
+          <div class="dl"><b>자주 묻는 질문정보</b><span>주차면 2,800대, 주차 요금</span></div>
+          <div class="dl"><b>공연 포스터 정보</b><span>공연 요일·시간대 분석</span></div>
+          <div class="dl"><b>온라인 강습 동영상 · 스포츠센터 강좌 정보</b><span>혼자 연습 영상, 종목별 강좌</span></div>
+          <p class="dl-sub" style="margin-top:10px">함께 쓰는 데이터</p>
+          <div class="dl"><b>기상청 단기예보 · 강수일수</b><span>날씨, 강수확률</span></div>
+          <div class="dl"><b>서울교통공사 역별 승하차</b><span>지하철 혼잡</span></div>
+        </div>
+        <button class="btn btn-ghost" style="margin-top:12px" onclick="document.getElementById('dataModal').classList.remove('show')">닫기</button>
+      </div>
+    </div>
+
+    <!-- 빈자리 눌렀을 때 -->
+    <div class="modal" id="slotModal" onclick="if(event.target===this)closeSlot()">
+      <div class="sheet">
+        <div class="grip"></div>
+        <h3 id="slotTitle">빈자리</h3>
+        <p id="slotInfo" style="margin-top:4px"></p>
+        <button class="btn btn-ping" style="margin-top:14px" onclick="slotGo()">🔗 공식 예약 페이지로 이동</button>
+        <button class="btn btn-bolt" id="slotDoneBtn" style="margin-top:8px" onclick="slotDone()">✅ 예약 완료했어요 · 파트너 구하기</button>
+        <p class="tiny" style="margin-top:8px">예약은 공식 페이지에서 해요. 예약을 마쳤다면 아래 버튼으로 바로 다음 단계로 넘어갈 수 있어요.</p>
+        <button class="linkbtn" onclick="closeSlot()">닫기</button>
+      </div>
+    </div>
+
+  </div><!-- /phone -->
+
+  <div class="hint">아래 탭을 눌러 코트핑을 둘러보세요.</div>
+
+  <div class="foot">
+    <b>코트핑 CourtPing</b> — 한국체육산업개발(주) 공공데이터 활용 경진대회 출품작<br>
+    날씨·주차·테니스장 이용 정보는 실시간 데이터, 빈자리·매칭 화면은 시연용 예시입니다.
+  </div>
+
+<script>
+  // 시계
+  function tick(){const d=new Date();document.getElementById('clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+  tick();setInterval(tick,30000);
+
+  const titles={
+    home:['빈자리 핑 레이더','올림픽공원 · 실시간 감지중'],
+    match:['NTRP 번개 매칭','취소표 → 파트너 5분 매칭'],
+    park:['주차·교통 가이드','어떻게 가고 어디에 세울지'],
+    my:['마이 · 매너 스코어','신뢰 기반 공공 체육 생태계']
+  };
+
+  function go(btn){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+    btn.classList.add('on');
+    const s=btn.dataset.go;
+    document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.dataset.screen===s));
+    const t=titles[s];
+    document.getElementById('pageTitle').innerHTML=t[0]+'<small>'+t[1]+'</small>';
+    document.getElementById('screens').scrollTop=0;
+  }
+
+  function tog(el){el.classList.toggle('on');}
+  function simpleMode(cb){
+    document.querySelectorAll('.screen[data-screen=home] .adv').forEach(function(e){e.style.display=cb.checked?'none':'';});
+  }
+  function matchToggle(cb){
+    document.getElementById('matchOff').style.display=cb.checked?'none':'block';
+    document.querySelectorAll('.screen[data-screen=match] .bolt-card, .screen[data-screen=match] .card, .screen[data-screen=match] .sechead, .screen[data-screen=match] .match-row, .screen[data-screen=match] .tiny').forEach(function(e){e.style.display=cb.checked?'':'none';});
+  }
+  function togOne(el){el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');}
+  function filterSport(el,sp){
+    el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');
+    document.querySelectorAll('.screen[data-screen=home] .slot').forEach(s=>{
+      s.style.display=(sp==='all'||s.dataset.sp===sp)?'':'none';
+    });
+  }
+
+  // 푸시 토스트
+  let tmr;
+  function push(cls,icon,title,body,cta,time){
+    const t=document.getElementById('toast');
+    t.innerHTML='<div class="push '+cls+'"><div class="pic">'+icon+'</div>'+
+      '<div class="ptxt"><b>'+title+'</b><p>'+body+'</p>'+(cta?'<span class="cta">'+cta+' ›</span>':'')+'</div>'+
+      '<span class="time">'+(time||'지금')+'</span></div>';
+    t.classList.add('show');
+    var isGo=!!(cta&&cta.indexOf('공식 예약')>-1);
+    t.classList.toggle('go',isGo);
+    t.onclick=isGo?function(){openOfficial(title.replace(/^\[[^\]]*\]\s*/,''));}:null;
+    clearTimeout(tmr);tmr=setTimeout(()=>t.classList.remove('show'),isGo?7000:4200);
+  }
+
+  function firePing(){push('', '🎾','[빈자리 발생] 올림픽 실외 3코트','오늘 20:00~22:00 · 1석 발생! 탭하면 로그인된 공식 예약페이지로 바로 이동합니다.','공식 예약페이지 바로가기');}
+  function fireBolt(){
+    clearSim();
+    var bc=document.getElementById('boltCard'); if(bc) bc.style.display='block';
+    var waiting=8+Math.floor(Math.random()*6);
+    push('boltpush','\u26a1','[번개 파트너 모집중]','주변 대기자 '+waiting+'명에게 타깃 알림 발송 중\u2026 (호스트 NTRP 3.0)','전송 중');
+    later(function(){push('boltpush','\ud83d\udc40','민수님이 모집방을 열람','NTRP 3.0 · 열람 후 참여를 검토 중입니다.','대기 중');},1700);
+    later(function(){push('alertpush','\ud83d\ude45','민수님이 다른 일정으로 거절','다른 대기자를 찾는 중\u2026 매칭이 항상 성사되진 않아요.','재탐색 중');},3600);
+    later(function(){push('boltpush','\ud83d\ude4b','정우성님이 수락 요청을 보냈습니다','NTRP 3.0 · \u26054.9 · 노쇼 0% · 곧 채팅방이 열립니다.','상호 수락 대기');},5500);
+    later(function(){openChat('정우성','NTRP 3.0','실외 3코트 20:00',14000);},6700);
+  }
+  // ===== 종목(목적 시설) → 가까운 한산한 주차장 자동 추천 =====
+  var FAC={
+    tennis:{name:'올림픽테니스장', order:['lotP5','lotP3','lotP2','lotP1']},
+    swim:  {name:'올림픽수영장', order:['lotP3','lotP5','lotP2','lotP1']},
+    center:{name:'올림픽공원스포츠센터', order:['lotP1','lotP2','lotP3','lotP5']}
+  };
+  var curReco=null;
+  function pickFac(el,key){
+    el.parentNode.querySelectorAll('.chip').forEach(function(c){c.classList.remove('on');});
+    el.classList.add('on');
+    var f=FAC[key], nearest=f.order[0], reco=null;
+    // 가장 가까운 문부터 순서대로, 혼잡도 70% 미만인 첫 주차장을 추천
+    for(var i=0;i<f.order.length;i++){
+      var lot=document.getElementById(f.order[i]);
+      if(parseInt(lot.dataset.occ,10)<70){reco=f.order[i];break;}
+    }
+    if(!reco)reco=f.order[f.order.length-1];
+    curReco=reco;
+    // 모든 lot에서 reco 표시 제거 후 재지정
+    document.querySelectorAll('.lot').forEach(function(l){
+      l.classList.remove('reco');
+      var g=l.querySelector('.gauge b'); if(g)g.textContent=g.textContent.replace(/ ✅ 추천| · 가장 가까움/g,'');
+    });
+    var rl=document.getElementById(reco), nl=document.getElementById(nearest);
+    rl.classList.add('reco');
+    var rg=rl.querySelector('.gauge b'); rg.textContent=rg.textContent+' ✅ 추천';
+    var rGate=rl.dataset.gate, rOcc=rl.dataset.occ, nGate=nl.dataset.gate, nOcc=nl.dataset.occ;
+    var b=document.getElementById('recoBanner');
+    if(reco===nearest){
+      b.innerHTML='🏁 <b>'+f.name+'</b> 가장 가까운 <b style="color:var(--ping)">'+rGate+'</b>이 한산해요('+rOcc+'%). 바로 추천합니다.';
+    }else{
+      b.innerHTML='🏁 <b>'+f.name+'</b> 최근접 '+nGate+'은 혼잡('+nOcc+'%) → 다음으로 가까운 <b style="color:var(--ping)">'+rGate+'</b>('+rOcc+'%)을 추천합니다.';
+    }
+    var nb=document.getElementById('navBtn'); if(nb)nb.textContent='🧭 '+rGate+'(으)로 내비 길안내 시작';
+  }
+  function fireNav(){
+    var rl=document.getElementById(curReco||'lotP5');
+    var g=rl.dataset.gate, o=rl.dataset.occ, lat=rl.dataset.lat, lng=rl.dataset.lng;
+    push('','🧭','자차 길안내 시작',g+' 주차장('+o+'%)으로 지도 앱 길찾기를 엽니다. 공연 인파 구간을 우회합니다.','내비 열기');
+    var url='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lng+'&travelmode=driving';
+    window.open(url,'_blank');
+  }
+  function navSub(){
+    push('','🚇','대중교통 길안내','올림픽공원역(5·9호선)까지 대중교통 경로를 지도 앱에서 엽니다.','경로 열기');
+    window.open('https://www.google.com/maps/dir/?api=1&destination=37.5206,127.1226&travelmode=transit','_blank');
+  }
+  pickFac(document.querySelector('[onclick*="pickFac"]'),'tennis'); // 초기 1회 실행
+
+  // ===== 실제 공공 API 연동: 올림픽공원 실시간 주차현황 =====
+  var PK_API='https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504';
+  var PK_CAP=2800; // 올림픽공원 주차면 2,800여 대 (한국체육산업개발 자주 묻는 질문 공식 답변)
+  // === 문별 혼잡도 실시간 추정: 전체 실시간 점유율 × 문별 가중치 ===
+  function colorFor(p){return p>=85?'var(--alert)':p>=60?'var(--bolt)':'var(--ping)';}
+  function labelFor(p){return p>=85?'혼잡':p>=60?'보통':'여유';}
+  function recalcLots(livePct){
+    document.querySelectorAll('.lot').forEach(function(l){
+      var w=parseFloat(l.dataset.w||'1');
+      var p=Math.max(5,Math.min(100,Math.round(livePct*w)));
+      l.dataset.occ=p;
+      var col=colorFor(p), lab=labelFor(p);
+      var fill=l.querySelector('.fill'); if(fill){fill.style.width=p+'%';fill.style.background=col;}
+      var pc=l.querySelector('.pct'); if(pc){pc.style.color=col;
+        pc.innerHTML=(p>=100?'만차':lab)+'<br><small style="font-weight:400;opacity:.7">'+p+'% <span style="color:var(--mut)">추정</span></small>';}
+    });
+    // 추천 주차장 재계산(현재 선택된 시설 유지)
+    var onChip=document.querySelector('.seg .chip.on');
+    if(onChip){var m=onChip.getAttribute('onclick').match(/'(\w+)'\)/);
+      if(m)pickFac(onChip,m[1]);}
+  }
+  function loadParking(){
+    var numEl=document.getElementById('pkNum'),statEl=document.getElementById('pkStat'),
+        timeEl=document.getElementById('pkTime'),rawEl=document.getElementById('pkRaw');
+    if(!numEl)return;
+    fetch(PK_API,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      var sum=Array.isArray(d)?d[0].parking_sum:d.parking_sum;
+      numEl.textContent=Number(sum).toLocaleString()+' 대';
+      var pct=Math.min(100,Math.round(sum/PK_CAP*100));
+      parkPctLive=pct; recalcLots(pct); updateCompare();
+      var lv=pct>=90?['혼잡','#ff5a5a']:pct>=65?['보통','#ffb020']:['여유','#00e0a4'];
+      statEl.textContent=lv[0]+' · '+pct+'%';statEl.style.color=lv[1];statEl.style.background='rgba(255,255,255,.06)';
+      var t=new Date();timeEl.textContent=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2)+' 기준';
+      rawEl.textContent='parking_sum : '+sum;
+    }).catch(function(e){
+      numEl.textContent='연결 안 됨';
+      statEl.textContent='오프라인';statEl.style.color='var(--mut)';
+      timeEl.textContent='네트워크 차단 시 표시';
+      rawEl.textContent='parking_sum (예: 1687)';
+    });
+  }
+  // === 교통수단 비교 (지하철 vs 자차) ===
+  // 9호선 올림픽공원역 하차 일평균(명, 2025 실데이터) — 피크 18–19시 887
+  var SUB_BY_HOUR={6:60,7:120,8:230,9:280,10:330,11:380,12:450,13:676,14:600,15:803,16:849,17:833,18:887,19:560,20:380,21:300,22:230,23:140};
+  var SUB_MAX=887, parkPctLive=null, IS_EVENT_DAY=true; // 공연일이면 자차 이동 가중
+  function lvlOf(p){return p>=85?['혼잡','red']:p>=60?['보통','amber']:['여유','green'];}
+  function updateCompare(){
+    var tEl=document.getElementById('vsTime'); if(!tEl)return;
+    var h=new Date().getHours();
+    var sv=SUB_BY_HOUR[h]!=null?SUB_BY_HOUR[h]:120;
+    var subPct=Math.min(100,Math.round(sv/SUB_MAX*100));
+    var carPct=parkPctLive!=null?parkPctLive:61;
+    tEl.textContent=h+'시 기준';
+    // 이동 소요시간(데모 추정): 자차는 주차 점유율·공연일에 따라 가중
+    var o=(typeof curOrigin!=='undefined'&&curOrigin)||{sub:10,car:10};
+    var subMin=o.sub+(subPct>=85?4:0)+(IS_EVENT_DAY?3:0);
+    var carMin=o.car+(carPct>=85?18:carPct>=60?9:3)+(IS_EVENT_DAY?12:0);
+    var stt=document.getElementById('vsSubTime'), ctt=document.getElementById('vsCarTime');
+    if(stt)stt.textContent='약 '+subMin+'분';
+    if(ctt)ctt.textContent='약 '+carMin+'분';
+    var sL=lvlOf(subPct),cL=lvlOf(carPct);
+    var sl=document.getElementById('vsSubLvl'),sf=document.getElementById('vsSubFill'),sd=document.getElementById('vsSubDesc');
+    sl.textContent=sL[0];sl.className='vs-lvl '+sL[1];sf.className='f '+sL[1];sf.style.width=subPct+'%';
+    sd.innerHTML='9호선 올림픽공원역<br>하차 약 '+sv.toLocaleString()+'명/시';
+    var cl=document.getElementById('vsCarLvl'),cf=document.getElementById('vsCarFill'),cd=document.getElementById('vsCarDesc');
+    cl.textContent=cL[0];cl.className='vs-lvl '+cL[1];cf.className='f '+cL[1];cf.style.width=carPct+'%';
+    cd.innerHTML='올림픽공원 주차<br>점유율 약 '+carPct+'%';
+    var sub=document.getElementById('vsSub'),car=document.getElementById('vsCar'),v=document.getElementById('vsVerdict');
+    sub.classList.remove('win');car.classList.remove('win');
+    var oldB=document.querySelector('.vs-badge'); if(oldB)oldB.remove();
+    if(subPct<carPct-5){
+      sub.classList.add('win');
+      sub.insertAdjacentHTML('beforeend','<div class="vs-badge">추천</div>');
+      v.innerHTML='✅ 지금은 <b>지하철</b>이 더 빠릅니다 — 주차장 점유율('+carPct+'%)이 높아 차는 주차난이 예상돼요.';
+    } else if(carPct<subPct-5){
+      car.classList.add('win');
+      car.insertAdjacentHTML('beforeend','<div class="vs-badge">추천</div>');
+      v.innerHTML='✅ 지금은 <b>자가용</b>이 더 편해요 — 지하철 하차 피크('+h+'시, '+subPct+'%)와 겹쳐요. 한산한 주차장으로 안내해 드릴게요.';
+    } else {
+      v.innerHTML='⚖️ 지하철·자차 혼잡도가 비슷합니다('+subPct+'% vs '+carPct+'%). 짐이 많으면 자가용, 가볍고 빠르게라면 지하철을 추천해요.';
+    }
+    if(IS_EVENT_DAY){ v.innerHTML+=' <span style="color:var(--bolt)">\ud83c\udfa4 오늘은 공연일이라 자차 이동이 평소보다 10분 이상 더 걸립니다.</span>'; }
+  }
+  updateCompare();
+  setInterval(updateCompare,30000);
+
+  loadParking();
+  setInterval(loadParking,30000); // 30초마다 실시간 갱신
+  var wxRainMsg='오늘 강수 가능성은 낮습니다.';
+  function fireRain(){push('alertpush','🌧','[야외 코트 기상 경보]',wxRainMsg+' 실외 3코트 예약 건 우천 취소 규정을 확인하세요.','취소 규정 보기');}
+  // === 실시간 날씨 (Open-Meteo, 올림픽공원 좌표) ===
+  var WX_API='https://api.open-meteo.com/v1/forecast?latitude=37.5206&longitude=127.1226&current=temperature_2m,precipitation,weather_code,relative_humidity_2m&hourly=precipitation_probability,weather_code&timezone=Asia%2FSeoul&forecast_days=1';
+  function wxInfo(c){
+    if(c===0)return['\u2600\ufe0f','맑음'];
+    if(c<=2)return['\ud83c\udf24\ufe0f','구름 조금'];
+    if(c===3)return['\u2601\ufe0f','흐림'];
+    if(c>=45&&c<=48)return['\ud83c\udf2b\ufe0f','안개'];
+    if(c>=51&&c<=67)return['\ud83c\udf27\ufe0f','비'];
+    if(c>=71&&c<=77)return['\ud83c\udf28\ufe0f','눈'];
+    if(c>=80&&c<=82)return['\ud83c\udf26\ufe0f','소나기'];
+    if(c>=95)return['\u26c8\ufe0f','뇌우'];
+    return['\ud83c\udf25\ufe0f','흐림'];
+  }
+  function loadWeather(){
+    var iEl=document.getElementById('wxIcon'); if(!iEl)return;
+    fetch(WX_API,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      var cur=d.current, t=Math.round(cur.temperature_2m), info=wxInfo(cur.weather_code);
+      iEl.textContent=info[0];
+      document.getElementById('wxTemp').textContent=t+'\u00b0';
+      document.getElementById('wxDesc').textContent='올림픽공원 현재 '+info[1]+' · 습도 '+cur.relative_humidity_2m+'%';
+      var probs=d.hourly.precipitation_probability, times=d.hourly.time, nowT=new Date();
+      var maxP=0, maxH=nowT.getHours();
+      for(var i=0;i<times.length;i++){ if(new Date(times[i])>=nowT && probs[i]>maxP){maxP=probs[i];maxH=new Date(times[i]).getHours();} }
+      var sub=document.getElementById('wxSub');
+      if(maxP>=60){
+        sub.innerHTML='\ud83d\udd34 <b style="color:var(--alert)">'+maxH+'시경 강수확률 '+maxP+'%</b> — 실외 코트 예약 2시간 전 자동 알림';
+        wxRainMsg=maxH+'시경 강수확률 '+maxP+'% 예상.';
+      } else if(maxP>=30){
+        sub.innerHTML='\u26c5 '+maxH+'시경 강수확률 '+maxP+'% — 약한 비 가능성, 우산 참고';
+        wxRainMsg=maxH+'시경 강수확률 '+maxP+'% 가능성.';
+      } else {
+        sub.innerHTML='\u2705 오늘은 강수 가능성이 낮아 야외 코트 이용 좋음 (최대 '+maxP+'%)';
+        wxRainMsg='오늘 강수 가능성은 낮습니다('+maxP+'%).';
+      }
+      document.getElementById('wxStat').textContent='LIVE · '+nowT.getHours()+':'+('0'+nowT.getMinutes()).slice(-2)+' 기준 · 올림픽공원 실시간 날씨';
+    }).catch(function(e){
+      iEl.textContent='\ud83c\udf26\ufe0f';
+      document.getElementById('wxDesc').textContent='날씨 연동 (오프라인)';
+      document.getElementById('wxStat').textContent='네트워크 차단 시 표시';
+    });
+  }
+
+  // === 미세먼지(대기질) 실시간 ===
+  var AQ_API='https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.5206&longitude=127.1226&current=pm10,pm2_5&timezone=Asia%2FSeoul';
+  function aqGrade(pm10,pm25){
+    // 환경부 기준(㎍/㎥): PM10 0-30좋음·31-80보통·81-150나쁨·151+매우나쁨 / PM2.5 0-15·16-35·36-75·76+
+    function g(v,a,b,c){return v<=a?0:v<=b?1:v<=c?2:3;}
+    return Math.max(g(pm10,30,80,150), g(pm25,15,35,75));
+  }
+  function loadAir(){
+    var gEl=document.getElementById('aqGrade'); if(!gEl)return;
+    fetch(AQ_API,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      var pm10=Math.round(d.current.pm10), pm25=Math.round(d.current.pm2_5);
+      var lv=aqGrade(pm10,pm25);
+      var L=[['좋음','#00e0a4','야외 운동하기 좋아요 👍'],
+             ['보통','#9fd04b','야외 운동 무난해요'],
+             ['나쁨','#ffb020','민감군은 실내 권장'],
+             ['매우나쁨','#ff5a5a','야외 운동 자제하세요 ⚠️']][lv];
+      gEl.textContent=L[0]; gEl.style.color=L[1];
+      document.getElementById('aqVal').textContent='PM10 '+pm10+' · PM2.5 '+pm25;
+      document.getElementById('aqMsg').textContent=L[2];
+    }).catch(function(e){
+      gEl.textContent='연동'; document.getElementById('aqVal').textContent='오프라인';
+      document.getElementById('aqMsg').textContent='대기질 API (네트워크 차단 시)';
+    });
+  }
+  // === 일몰 시각 실시간 ===
+  var SUN_API='https://api.open-meteo.com/v1/forecast?latitude=37.5206&longitude=127.1226&daily=sunrise,sunset&timezone=Asia%2FSeoul&forecast_days=1';
+  function loadSun(){
+    var sEl=document.getElementById('sunVal'); if(!sEl)return;
+    fetch(SUN_API,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      var ss=d.daily.sunset[0]; var hm=ss.split('T')[1];
+      sEl.textContent=hm;
+      var now=new Date(), set=new Date(ss);
+      var diffMin=Math.round((set-now)/60000);
+      var msg;
+      if(diffMin>60){ msg='일몰까지 '+Math.floor(diffMin/60)+'시간 '+(diffMin%60)+'분 — 실외 코트 이용 OK'; }
+      else if(diffMin>0){ msg='⚠️ 일몰 '+diffMin+'분 전 — 조명 없는 코트는 서두르세요'; }
+      else { msg='🌙 일몰 후 — 조명 있는 실내/야간 코트 권장'; }
+      document.getElementById('sunMsg').textContent=msg;
+    }).catch(function(e){
+      sEl.textContent='--:--'; document.getElementById('sunMsg').textContent='일몰 API (오프라인)';
+    });
+  }
+  loadSun(); setInterval(loadSun,600000);
+
+  // ===== 매칭 흐름 시뮬레이션 (백엔드 없는 데모) =====
+  var simTimers=[], curMatch=null, curStar=0;
+  function clearSim(){simTimers.forEach(clearTimeout);simTimers=[];}
+  function later(fn,ms){var id=setTimeout(fn,ms);simTimers.push(id);}
+  function stepHTML(icon,txt,state){
+    var col=state==='done'?'#00e0a4':state==='active'?'#ffb020':'#6b7ba3';
+    var mark=state==='active'?'<span class="dotspin"></span>':(state==='done'?'\u2713':icon);
+    return '<div class="simstep" style="opacity:'+(state==='wait'?'.4':'1')+'"><div class="simdot" style="color:'+col+'">'+mark+'</div><div class="simtxt">'+txt+'</div></div>';
+  }
+  function openChat(name,ntrp,court,fee){
+    fee=fee||14000;
+    curMatch={name:name,ntrp:ntrp,court:court,fee:fee,init:name.charAt(0)};
+    clearSim();
+    document.getElementById('modal').classList.add('show');
+    document.getElementById('mName').textContent='매칭 요청 · '+name;
+    var chat=document.getElementById('mChat'); chat.style.display='none'; chat.innerHTML='';
+    document.getElementById('mSettle').style.display='none';
+    document.getElementById('mEval').style.display='none';
+    var st=document.getElementById('mStage'); st.style.display='block';
+    var mine=3.0, oppn=parseFloat((ntrp.match(/[\d.]+/)||[3])[0]), gap=Math.abs(mine-oppn).toFixed(1);
+    function render(a,b,c,d){
+      st.innerHTML='<p style="font-size:12px;color:var(--sub);margin-bottom:8px">'+court+' · 구력 적합도 NTRP '+mine.toFixed(1)+' \u2194 '+oppn.toFixed(1)+' (차이 '+gap+' \u2192 '+(gap<=0.5?'좋은 매치':'범위 밖')+')</p>'
+        +stepHTML('\ud83d\udce8',name+'님에게 수락 요청 전송',a)
+        +stepHTML('\ud83d\udc40',name+'님이 모집 알림을 열람',b)
+        +stepHTML('\ud83e\udd1d',name+'님도 수락 \u2014 상호 수락 완료',c)
+        +stepHTML('\ud83d\udcac','1:1 안심 채팅방 개설',d);
+    }
+    render('active','wait','wait','wait');
+    later(function(){render('done','active','wait','wait');},400);
+    later(function(){render('done','done','active','wait');},800);
+    later(function(){render('done','done','done','active');},1200);
+    later(function(){render('done','done','done','done');startChat();},1500);
+  }
+  function startChat(){
+    var chat=document.getElementById('mChat'); chat.style.display='block';
+    document.getElementById('mName').textContent='매칭 확정 \u2705 · '+curMatch.name;
+    function line(side,txt){
+      return side==='them'
+        ? '<div class="chatline"><div class="cf">'+curMatch.init+'</div><div class="bubble">'+txt+'</div></div>'
+        : '<div class="chatline"><div class="bubble me">'+txt+'</div><div class="cf">나</div></div>';
+    }
+    var typing='<div class="chatline" id="tp"><div class="cf">'+curMatch.init+'</div><div class="typing"><i></i><i></i><i></i></div></div>';
+    chat.innerHTML=typing;
+    later(function(){chat.innerHTML=line('them','안녕하세요! 오늘 '+curMatch.court+' 잘 부탁드려요 \ud83c\udfbe');},1300);
+    later(function(){chat.innerHTML+=line('me','넵! 10분 전에 코트 앞에서 봬요 \ud83d\udc4d');},2600);
+    later(function(){chat.innerHTML+=typing.replace('id="tp"','');},3500);
+    later(function(){
+      chat.innerHTML=line('them','안녕하세요! 오늘 '+curMatch.court+' 잘 부탁드려요 \ud83c\udfbe')
+        +line('me','넵! 10분 전에 코트 앞에서 봬요 \ud83d\udc4d')
+        +line('them','코트비 '+Math.round(curMatch.fee/2).toLocaleString()+'원 송금했습니다 \u2705');
+      document.getElementById('mFee').textContent=curMatch.fee.toLocaleString()+'원 \u2192 '+Math.round(curMatch.fee/2).toLocaleString()+'원';
+      document.getElementById('mSettle').style.display='block';
+    },4700);
+  }
+  function goEval(){
+    document.getElementById('mSettle').style.display='none';
+    var ev=document.getElementById('mEval'); ev.style.display='block';
+    ev.innerHTML='<div class="evalbox"><b style="font-size:13px">\ud83d\udd12 블라인드 상호평가</b>'
+      +'<p class="tiny" style="margin:6px 0 10px">양쪽이 <b>모두 제출해야</b> 서로의 평가가 공개됩니다. 한쪽만 내면 상대 점수는 보이지 않아 <b>보복성 평가</b>를 막습니다.</p>'
+      +'<div class="estars" id="estars"><span data-n="1" onclick="setStar(1)">\u2605</span><span data-n="2" onclick="setStar(2)">\u2605</span><span data-n="3" onclick="setStar(3)">\u2605</span><span data-n="4" onclick="setStar(4)">\u2605</span><span data-n="5" onclick="setStar(5)">\u2605</span></div>'
+      +'<div class="seg" style="margin-top:8px"><span class="chip on" onclick="togOne(this)">시간 준수</span><span class="chip" onclick="togOne(this)">구력 정확</span><span class="chip" onclick="togOne(this)">매너 좋음</span></div>'
+      +'<button class="btn btn-ping" style="margin-top:12px" onclick="submitEval()">평가 제출</button>'
+      +'<p class="tiny" style="margin-top:8px">\ud83d\udccd <b>체크인 노쇼 판정</b> \u2014 경기 시작 시 코트에서 GPS/QR 체크인으로 실제 출석을 확인합니다. 미체크인은 상대 평가와 무관하게 <b style="color:var(--alert)">노쇼로 자동 판정</b>돼 2주 알림 제한.</p></div>';
+  }
+  function setStar(n){curStar=n;document.querySelectorAll('#estars span').forEach(function(s){s.style.color=(+s.dataset.n<=n)?'#ffb020':'#2a3860';});}
+  function submitEval(){
+    document.getElementById('mEval').innerHTML='<div class="evalbox" style="text-align:center"><div style="font-size:34px">\u2705</div><b>평가가 제출되었습니다</b><p class="tiny" style="margin-top:6px">상대도 제출하면 결과가 공개됩니다. 체크인 기록이 확인돼 이번 경기는 <b style="color:#00e0a4">정상 출석</b> 처리되었습니다.</p><button class="btn btn-ghost" style="margin-top:12px" onclick="closeModal()">닫기</button></div>';
+  }
+  function closeModal(){clearSim();document.getElementById('modal').classList.remove('show');}
+
+  // 데모 진입 시 1.2초 뒤 샘플 푸시
+  // (시작 화면을 가리지 않도록 자동 샘플 푸시는 끔)
+
+  // ===== 첫 화면: 혼자 치기 / 같이 치기 · 종목 =====
+  var homeMode='solo';
+  function pickMode(el){
+    homeMode=el.dataset.mode;
+    document.querySelectorAll('.mode').forEach(function(m){var on=m===el;m.classList.toggle('on',on);m.setAttribute('aria-checked',on);});
+    document.body.classList.toggle('with-mode',homeMode==='with');
+    document.querySelectorAll('.sport[data-pair="0"]').forEach(function(b){
+      b.disabled=(homeMode==='with'); if(b.disabled)b.classList.remove('on');
+    });
+    document.getElementById('pairNote').style.display=homeMode==='with'?'block':'none';
+    var btn=document.getElementById('subBtn'), note=document.getElementById('subNote');
+    if(homeMode==='with'){
+      btn.className='btn btn-bolt'; btn.textContent='🤝 빈자리 + 파트너 알림 받기';
+      note.textContent='빈자리를 잡는 순간, 구력이 맞는 대기자에게 번개 모집 알림이 함께 나가요.';
+    }else{
+      btn.className='btn btn-ping'; btn.textContent='🔔 빈자리 알림 받기';
+      note.textContent='마감이던 자리가 예약 가능으로 바뀌면 바로 알려 드려요.';
+    }
+    refreshSlots();
+  }
+  function pickSport(el){ if(el.disabled)return; el.classList.toggle('on'); el.setAttribute('aria-pressed',el.classList.contains('on')); refreshSlots(); }
+  function refreshSlots(){
+    var on=[].map.call(document.querySelectorAll('.sport.on'),function(b){return b.dataset.sp;});
+    var live=0, visible=0, showFull=document.getElementById('slotList').classList.contains('show-full');
+    document.querySelectorAll('#slotList .slot').forEach(function(s){
+      var match=on.indexOf(s.dataset.sp)>-1;
+      s.classList.toggle('hide',!match);
+      if(match&&s.classList.contains('live'))live++;
+      if(match&&(showFull||!s.classList.contains('full')))visible++;
+    });
+    document.getElementById('liveCount').textContent=live+'곳';
+    document.getElementById('emptyNote').style.display=(visible===0)?'block':'none';
+    if(!on.length)document.getElementById('emptyNote').textContent='위에서 종목을 하나 이상 골라 주세요.';
+    else document.getElementById('emptyNote').textContent='고른 종목에는 지금 비어 있는 자리가 없어요. 알림을 받아 두면 자리가 나는 순간 알려 드려요.';
+  }
+  function toggleFull(){
+    var l=document.getElementById('slotList'); l.classList.toggle('show-full');
+    document.getElementById('fullToggle').textContent=l.classList.contains('show-full')?'마감된 자리 숨기기':'마감된 자리 보기 · 대기 신청';
+    refreshSlots();
+  }
+  function sumCond(){
+    var fac=[].map.call(document.querySelectorAll('#facSeg .chip.on'),function(c){return c.textContent;});
+    var tim=[].map.call(document.querySelectorAll('#timeSeg .chip.on'),function(c){return c.textContent;});
+    var f=fac.length?fac[0]+(fac.length>1?' 외 '+(fac.length-1)+'곳':''):'시설 전체';
+    document.getElementById('condSum').textContent=f+' · '+(tim.length?tim.join(', '):'시간 무관')+' · NTRP '+document.getElementById('ntrp').textContent;
+  }
+  function subscribeHome(){
+    if(!document.querySelectorAll('.sport.on').length){push('alertpush','⚠️','종목을 먼저 골라 주세요','알림을 받을 종목을 하나 이상 선택해야 해요.','');return;}
+    firePing();
+    if(homeMode==='with'){
+      setTimeout(function(){push('boltpush','🤝','[파트너 찾기 준비 완료]','빈자리를 잡으면 구력 맞는 주변 대기자에게 번개 모집 알림이 나갑니다.','번개매칭에서 조건 보기');},4500);
+    }
+  }
+  refreshSlots();
+
+
+
+  // =====================================================================
+  //  첫 화면 실시간 데이터
+  //  ① 날씨·미세먼지: Open-Meteo (키 필요 없음, 바로 동작)
+  //  ② 주차: 올림픽공원 실시간 주차현황 API (키 필요 없음, 바로 동작)
+  //  ③ 빈자리: 한국체육산업개발 테니스장 실시간 예약현황 (data.go.kr 인증키 필요)
+  // =====================================================================
+
+  // ▼▼▼ 여기만 채우면 빈자리 목록이 실시간으로 바뀝니다 ▼▼▼
+  var RESV = {
+    serviceKey: '',   // data.go.kr 마이페이지의 일반 인증키 (Decoding 값)
+    endpoint:   '',   // API 상세 페이지의 '요청주소' (예: https://apis.data.go.kr/...)
+    params: { pageNo: 1, numOfRows: 200, type: 'json' },  // 상세 페이지 '요청변수'에 맞게 수정
+    fields: {         // 응답 항목명 (상세 페이지 '응답 결과' 표를 보고 채우기)
+      court:  '',     // 코트 이름   (예: 'courtNm')
+      date:   '',     // 이용 날짜   (예: 'useDt')
+      time:   '',     // 이용 시간   (예: 'useTm')
+      remain: ''      // 잔여 수     (예: 'rmndCnt')
+    },
+    sport: 't',       // 이 API의 종목 (테니스 = 't')
+    pollSec: 30,      // 몇 초마다 다시 불러올지
+    proxy: ''         // 브라우저가 요청을 막을 때(CORS) 쓸 중계 서버 주소. 없으면 비워 두기
+  };
+  // ▲▲▲ 여기까지 ▲▲▲
+
+  var MOCK_SLOTS = document.getElementById('slotList').innerHTML;
+  var prevRemain = {};
+
+  function hhmm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+  function goTab(name){var b=document.querySelector('.tab[data-go="'+name+'"]'); if(b)go(b);}
+
+  function homeWeather(){
+    fetch(WX_API,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      var info=wxInfo(d.current.weather_code), now=new Date(), maxP=0;
+      d.hourly.time.forEach(function(t,i){ if(new Date(t)>=now) maxP=Math.max(maxP,d.hourly.precipitation_probability[i]); });
+      document.getElementById('hWxIc').textContent=info[0];
+      document.getElementById('hWx').textContent=Math.round(d.current.temperature_2m)+'° '+info[1];
+      document.getElementById('hWxSub').textContent='오늘 강수확률 최대 '+maxP+'%';
+      document.getElementById('nowTime').textContent=hhmm(now)+' 기준 실시간';
+    }).catch(function(){ document.getElementById('hWxSub').textContent='연결 안 됨'; });
+  }
+  function homeAir(){
+    fetch(AQ_API,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      var lv=aqGrade(d.current.pm10,d.current.pm2_5);
+      document.getElementById('hAq').textContent=['좋음','보통','나쁨','매우나쁨'][lv];
+      document.getElementById('hAq').style.color=['#00e0a4','#9fd04b','#ffb020','#ff5a5a'][lv];
+      document.getElementById('hAqSub').textContent='PM10 '+Math.round(d.current.pm10)+' · PM2.5 '+Math.round(d.current.pm2_5);
+    }).catch(function(){ document.getElementById('hAqSub').textContent='연결 안 됨'; });
+  }
+  function homeParking(){
+    fetch(PK_API,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      var sum=Array.isArray(d)?d[0].parking_sum:d.parking_sum;
+      var pct=Math.min(100,Math.round(sum/PK_CAP*100));
+      var lv=pct>=90?['혼잡','#ff5a5a']:pct>=65?['보통','#ffb020']:['여유','#00e0a4'];
+      document.getElementById('hPk').textContent=lv[0]; document.getElementById('hPk').style.color=lv[1];
+      document.getElementById('hPkSub').textContent=Number(sum).toLocaleString()+'대 주차 중';
+      document.getElementById('nowTime').textContent=hhmm(new Date())+' 기준 실시간';
+    }).catch(function(){ document.getElementById('hPkSub').textContent='연결 안 됨'; });
+  }
+
+  // ---- 예약현황 API ----
+  function findItems(d){
+    var paths=[['response','body','items','item'],['body','items','item'],['items','item'],['items'],['data'],['list']];
+    for(var i=0;i<paths.length;i++){
+      var cur=d; for(var j=0;j<paths[i].length&&cur;j++)cur=cur[paths[i][j]];
+      if(cur) return Array.isArray(cur)?cur:[cur];
+    }
+    return Array.isArray(d)?d:[];
+  }
+  function xmlToItems(txt){
+    var doc=new DOMParser().parseFromString(txt,'text/xml');
+    return [].map.call(doc.getElementsByTagName('item'),function(it){
+      var o={}; [].forEach.call(it.children,function(c){o[c.tagName]=c.textContent;}); return o;
+    });
+  }
+  function setSrc(text,cls){var n=document.getElementById('srcNote'); n.textContent=text; n.className='src-note'+(cls?' '+cls:'');}
+  function slotHTML(r){
+    var n=Number(r.remain)||0, live=n>0;
+    return '<div class="slot'+(live?' live':' full')+'" data-sp="'+RESV.sport+'" data-id="'+(r.court+'|'+[r.date,r.time].filter(Boolean).join(' · '))+'"'+(live?' role="button" tabindex="0" onclick="openSlot(this)"':'')+'>'
+      +'<div class="ic">🎾</div><div class="info"><b>'+r.court+'</b><span>'+[r.date,r.time].filter(Boolean).join(' · ')+'</span></div>'
+      +(live?'<span class="badge b-live">빈자리 '+n+'</span>':'<button class="qbtn" onclick="openQueue(this)"><span class="qn">마감</span>대기 신청</button>')+'</div>';
+  }
+  function loadResv(){
+    if(!RESV.serviceKey||!RESV.endpoint){ setSrc('예시 화면이에요 · 실시간 예약현황은 연결 준비 중'); return; }
+    var f=RESV.fields;
+    if(!f.court||!f.remain){ setSrc('API 주소는 있지만 응답 항목명(RESV.fields)이 비어 있어요','err'); }
+    var q=Object.keys(RESV.params).map(function(k){return k+'='+encodeURIComponent(RESV.params[k]);}).join('&');
+    var url=RESV.endpoint+(RESV.endpoint.indexOf('?')>-1?'&':'?')+'serviceKey='+encodeURIComponent(RESV.serviceKey)+'&'+q;
+    if(RESV.proxy) url=RESV.proxy+encodeURIComponent(url);
+    fetch(url,{cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.text();
+    }).then(function(txt){
+      var items; try{ items=findItems(JSON.parse(txt)); }catch(e){ items=xmlToItems(txt); }
+      console.log('[예약현황 API 응답 예시]', items.slice(0,3));
+      if(!items.length){ setSrc('API 응답은 왔지만 항목이 0건이에요. 요청변수(날짜 등)를 확인하세요','err'); return; }
+      if(!f.court||!f.remain){ setSrc('응답 항목명을 RESV.fields에 채워 주세요 (콘솔에 응답 예시 출력됨)','err'); return; }
+      var rows=items.map(function(it){return {court:it[f.court],date:f.date?it[f.date]:'',time:f.time?it[f.time]:'',remain:it[f.remain]};});
+      // 마감(0) → 예약가능(1↑) 변화 감지
+      rows.forEach(function(r){
+        var key=r.court+'|'+r.date+'|'+r.time, n=Number(r.remain)||0;
+        var qid=r.court+'|'+[r.date,r.time].filter(Boolean).join(' · ');
+        if(prevRemain[key]===0 && n>0 && QUEUE[qid]){ runQueue(qid); }
+        else if(prevRemain[key]===0 && n>0 && document.querySelector('.sport.on[data-sp="'+RESV.sport+'"]')){
+          push('','🎾','[빈자리 발생] '+r.court,[r.date,r.time].filter(Boolean).join(' ')+' · '+n+'석 생겼어요. 공식 예약 페이지에서 바로 예약하세요.','공식 예약페이지 바로가기');
+        }
+        prevRemain[key]=n;
+      });
+      rows.sort(function(a,b){return (Number(b.remain)>0)-(Number(a.remain)>0);});
+      var other=MOCK_SLOTS.replace(/<div class="slot[^"]*" data-sp="t">[\s\S]*?<\/span>\s*<\/div>/g,''); // 테니스 외 종목은 예시 유지
+      document.getElementById('slotList').innerHTML=rows.map(slotHTML).join('')+other;
+      markJoined(); setSrc('테니스 실시간 · '+hhmm(new Date())+' 기준 · '+RESV.pollSec+'초마다 갱신 (다른 종목은 예시)','live');
+      refreshSlots();
+    }).catch(function(e){
+      var why=String(e).indexOf('Failed to fetch')>-1?'브라우저가 요청을 막았어요(CORS). RESV.proxy를 설정하세요':'연결 실패: '+e.message;
+      setSrc(why+' · 지금은 예시 데이터를 보여 줘요','err');
+      document.getElementById('slotList').innerHTML=MOCK_SLOTS; refreshSlots();
+    });
+  }
+
+  loadResv();
+  setInterval(loadResv,RESV.pollSec*1000);
+
+
+
+  // =====================================================================
+  //  취소표 대기 순번 (예약 1 → 예약 2 → …)
+  //  취소표가 생기면 1번에게만 먼저 알림 → 제한 시간 안에 예약하지 않거나
+  //  포기하면 다음 순번에게 넘어갑니다.
+  // =====================================================================
+  var HOLD_SEC = 600;          // 실서비스: 순번당 10분
+  var DEMO_SEC = 10;           // 데모: 10분을 10초로
+  var QUEUE = {};              // { 슬롯ID: [{name, me}] }
+  var qCur = null, qTimer = null, qTurn = -1, qLeft = 0;
+  var DEMO_NAMES = ['민지','현우','서연','도윤','하린'];
+  try{ QUEUE = JSON.parse(localStorage.getItem('cp_queue')||'{}'); }catch(e){ QUEUE = {}; }
+  function saveQ(){ try{ localStorage.setItem('cp_queue', JSON.stringify(QUEUE)); }catch(e){} }
+
+  function openQueue(btn){
+    var slot=btn.closest('.slot'); qCur=slot.dataset.id;
+    if(!QUEUE[qCur]){ // 데모: 앞에 대기자 1~2명
+      var k=1+Math.floor(Math.random()*2); QUEUE[qCur]=[];
+      for(var i=0;i<k;i++) QUEUE[qCur].push({name:DEMO_NAMES[(i+qCur.length)%DEMO_NAMES.length], me:false});
+    }
+    document.getElementById('qTitle').textContent=qCur.split('|')[0]+' 대기 순번';
+    document.getElementById('qSub').textContent=(qCur.split('|')[1]||'')+' · 취소표가 나오면 순번대로 한 명씩 먼저 알려 드려요.';
+    stopQ(); renderQ(); document.getElementById('qModal').classList.add('show');
+  }
+  function closeQueue(){ stopQ(); document.getElementById('qModal').classList.remove('show'); markJoined(); }
+  function myIndex(){ var q=QUEUE[qCur]||[]; for(var i=0;i<q.length;i++) if(q[i].me) return i; return -1; }
+
+  function renderQ(states){
+    var q=QUEUE[qCur]||[], mi=myIndex();
+    document.getElementById('qList').innerHTML = q.length ? q.map(function(p,i){
+      var st=(states&&states[i])||'대기 중', cls='qrow'+(p.me?' me':'');
+      if(states){ if(i===qTurn&&st.indexOf('남음')>-1) cls+=' turn'; if(st==='예약 완료') cls+=' won'; if(st==='넘김'||st==='시간 초과') cls+=' done'; }
+      return '<li class="'+cls+'"><span class="qno">예약 '+(i+1)+'</span><span class="qwho">'+(p.me?'나':p.name)+'</span><span class="qst">'+st+'</span></li>';
+    }).join('') : '<li class="qrow"><span class="qwho">아직 대기자가 없어요. 첫 번째로 신청해 보세요.</span></li>';
+    var act=document.getElementById('qAct');
+    if(states) return;
+    act.innerHTML = mi<0
+      ? '<button class="btn btn-ping" onclick="joinQ()">대기 신청하기 · 예약 '+(q.length+1)+'번</button>'
+      : '<div class="qact"><button class="btn btn-ghost" onclick="leaveQ()">대기 취소</button><button class="btn btn-bolt" onclick="runQueue(qCur)">🧪 취소표 발생 시뮬레이션</button></div>';
+  }
+  function joinQ(){ QUEUE[qCur].push({name:'나',me:true}); saveQ(); renderQ();
+    push('','🎟','[대기 신청 완료] 예약 '+QUEUE[qCur].length+'번', qCur.split('|')[0]+' · 취소표가 나오면 순번대로 알려 드려요.',''); }
+  function leaveQ(){ QUEUE[qCur]=QUEUE[qCur].filter(function(p){return !p.me;}); saveQ(); renderQ(); }
+  function stopQ(){ clearInterval(qTimer); qTimer=null; qTurn=-1; }
+
+  // 취소표 발생 → 순번대로 진행
+  function runQueue(id){
+    if(id!==qCur || !document.getElementById('qModal').classList.contains('show')){
+      qCur=id; document.getElementById('qTitle').textContent=id.split('|')[0]+' 대기 순번';
+      document.getElementById('qModal').classList.add('show');
+    }
+    stopQ();
+    var q=QUEUE[qCur]||[]; if(!q.length) return;
+    var states=q.map(function(){return '대기 중';});
+    document.getElementById('qAct').innerHTML='';
+    function next(){
+      qTurn++;
+      if(qTurn>=q.length){ renderQ(states); document.getElementById('qAct').innerHTML='<p class="tiny">모든 순번이 넘겨서 일반 빈자리 알림으로 공개됩니다.</p>'; return; }
+      qLeft=DEMO_SEC; var p=q[qTurn];
+      document.getElementById('qSub').textContent='취소표가 나왔어요! 지금은 예약 '+(qTurn+1)+'번 '+(p.me?'내':p.name+' 님')+' 차례예요. 10분 안에 예약하지 않으면 다음 순번으로 넘어가요.';
+      if(p.me){
+        push('','🎟','[내 차례] 예약 '+(qTurn+1)+'번 · '+qCur.split('|')[0],'취소표가 나왔어요. 10분 안에 공식 예약 페이지에서 예약하세요. 지나면 다음 순번으로 넘어가요.','공식 예약페이지 바로가기');
+        document.getElementById('qAct').innerHTML='<div class="qact"><button class="btn btn-ghost" onclick="qPass()">넘기기</button><button class="btn btn-ping" id="qGoBtn" onclick="qOpen()">공식 예약 페이지 열기</button></div>';
+      } else {
+        document.getElementById('qAct').innerHTML='';
+      }
+      tick();
+      qTimer=setInterval(tick,1000);
+      function tick(){
+        var realLeft=Math.round(qLeft/DEMO_SEC*HOLD_SEC), m=Math.floor(realLeft/60), sec=('0'+(realLeft%60)).slice(-2);
+        states[qTurn]=m+':'+sec+' 남음';
+        if(qLeft<=0){
+          clearInterval(qTimer); states[qTurn]=p.me?'시간 초과':'넘김';
+          if(p.me) push('alertpush','⏱','시간이 지나 다음 순번으로 넘어갔어요','다음 취소표 때 다시 순번대로 알려 드려요.','');
+          renderQ(states); next(); return;
+        }
+        renderQ(states); qLeft--;
+      }
+    }
+    window.qPass=function(){ clearInterval(qTimer); states[qTurn]='넘김'; renderQ(states); next(); };
+    window.qWin=function(){ clearInterval(qTimer); states[qTurn]='예약 완료'; renderQ(states);
+      QUEUE[qCur]=[]; saveQ();
+      document.getElementById('qAct').innerHTML='<p class="tiny" style="color:var(--ping)">예약 완료! 뒤 순번 대기자에게는 이번 취소표가 끝났다고 알려요.</p>';
+      push('','✅','예약 완료','공식 예약 페이지에서 예약이 확인되면 대기 순번이 정리돼요.',''); };
+    renderQ(states); next();
+  }
+  function markJoined(){
+    document.querySelectorAll('#slotList .slot[data-id]').forEach(function(sl){
+      var q=QUEUE[sl.dataset.id]||[], b=sl.querySelector('.qbtn'); if(!b)return;
+      var mi=-1; q.forEach(function(p,i){ if(p.me) mi=i; });
+      b.classList.toggle('joined', mi>-1);
+      b.innerHTML = mi>-1 ? '<span class="qn">내 순번</span>예약 '+(mi+1) : '<span class="qn">'+(q.length?'대기 '+q.length+'명':'마감')+'</span>대기 신청';
+    });
+  }
+  markJoined();
+
+
+
+  // =====================================================================
+  //  공식 예약 페이지로 이동
+  //  ▼ 테니스장 예약 페이지 주소로 바꿔 주세요 (예약 화면을 브라우저로 열고 주소창을 복사)
+  // =====================================================================
+  var OFFICIAL_URL = 'https://www.ksponco.or.kr';   // 아래 종목별 주소가 비어 있을 때 쓰는 기본 주소
+
+  // ▼ 종목별 예약 페이지 주소 (예약 화면을 브라우저로 열고 주소창을 복사해 넣기)
+  //   주소에 날짜·코트가 들어가는 사이트라면 {date} {time} {court} 자리표시를 쓰면 자동으로 채워져요.
+  //   예) 'https://www.ksponco.or.kr/.../reservation.do?useDate={date}'
+  var BOOK_URL = {
+    t: '',   // 테니스
+    b: '',   // 배드민턴
+    p: '',   // 탁구
+    s: '',   // 수영
+    g: ''    // 골프연습
+  };
+
+  // "오늘 20:00 – 22:00" / "2026-11-28 · 20:00~22:00" 같은 문자열에서 날짜·시작 시각 뽑기
+  function parseSlot(info){
+    var d=new Date(), date='', time='';
+    var iso=info.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if(iso) date=iso[0];
+    else { if(info.indexOf('내일')>-1) d.setDate(d.getDate()+1); date=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+    var tm=info.match(/(\d{1,2}):(\d{2})/); if(tm) time=('0'+tm[1]).slice(-2)+':'+tm[2];
+    return {date:date, ymd:date.replace(/-/g,''), time:time, hh:time.slice(0,2)};
+  }
+  function bookUrl(sp, info, court){
+    var u=(sp&&BOOK_URL[sp])||OFFICIAL_URL, p=parseSlot(info||'');
+    return u.replace(/\{date\}/g,p.date).replace(/\{ymd\}/g,p.ymd).replace(/\{time\}/g,encodeURIComponent(p.time)).replace(/\{hh\}/g,p.hh).replace(/\{court\}/g,encodeURIComponent(court||''));
+  }
+
+  function openOfficial(info, sp, court){
+    info=(info||'').replace(/\s+/g,' ').trim();
+    if(!sp){ sp=/테니스|코트(?!.*배드)/.test(info)?'t':/배드민턴/.test(info)?'b':/탁구/.test(info)?'p':/수영|레인/.test(info)?'s':/골프/.test(info)?'g':''; }
+    if(info && navigator.clipboard){ navigator.clipboard.writeText(info).catch(function(){}); }
+    window.open(bookUrl(sp,info,court),'_blank','noopener');
+    markPending(info, sp, court);
+    setTimeout(function(){
+      push('','🔗','공식 예약 페이지를 열었어요', info ? '찾을 코트·시간: '+info+' (복사해 두었어요). 로그인 후 예약을 마쳐 주세요.' : '로그인 후 예약을 마쳐 주세요.','');
+    },300);
+  }
+  function qOpen(){
+    openOfficial(qCur.replace('|',' '), (document.querySelector('.slot[data-id="'+qCur+'"]')||{dataset:{}}).dataset.sp, qCur.split('|')[0]);
+    var b=document.getElementById('qGoBtn');
+    if(b){ b.textContent='예약을 마쳤어요'; b.onclick=function(){ qWin(); }; }
+  }
+
+
+
+  // =====================================================================
+  //  번개 매칭: 바로 채팅 · 무응답 시 다른 사람 구하기 · 상대 취소 대응
+  // =====================================================================
+  var NO_REPLY_MIN = 10;       // 실서비스: 10분 동안 답이 없으면 안내
+  var NO_REPLY_DEMO = 8;       // 데모: 10분을 8초로
+  var chatScenario = 'reply';  // reply(답장 옴) | silent(무응답)
+  var replyTimer = null, waitTick = null;
+  var POOL = [['김하늘','NTRP 3.0'],['이준호','NTRP 3.5'],['박서윤','NTRP 2.5'],['최민재','NTRP 3.0']];
+
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function chatLine(side,txt){
+    return side==='them'
+      ? '<div class="chatline"><div class="cf">'+curMatch.init+'</div><div class="bubble">'+txt+'</div></div>'
+      : '<div class="chatline" style="justify-content:flex-end"><div class="bubble me">'+txt+'</div><div class="cf">나</div></div>';
+  }
+  function addMsg(html){ var m=document.getElementById('mMsgs'); if(!m)return; m.insertAdjacentHTML('beforeend',html); m.scrollTop=m.scrollHeight; }
+  function stopWait(){ clearTimeout(replyTimer); clearInterval(waitTick); replyTimer=null; waitTick=null; var n=document.getElementById('waitNote'); if(n)n.textContent=''; }
+
+  function buildChat(confirmed){
+    var chat=document.getElementById('mChat'); chat.style.display='block';
+    document.getElementById('mStage').style.display=confirmed?'block':'none';
+    document.getElementById('mSettle').style.display='none';
+    document.getElementById('mEval').style.display='none';
+    chat.innerHTML='<div id="mMsgs"></div>'
+      +'<div class="chatin"><input id="mInput" type="text" placeholder="메시지를 입력하세요" aria-label="메시지" onkeydown="if(event.key===\'Enter\')sendMsg()"><button class="btn btn-bolt" onclick="sendMsg()">보내기</button></div>'
+      +'<div class="waitnote" id="waitNote"></div>'
+      +'<div id="mAlt"></div>'
+      +'<div class="scen"><span>시뮬레이션</span>'
+      +'<span class="chip bolt on" onclick="togOne(this);chatScenario=\'reply\'">상대가 답장함</span>'
+      +'<span class="chip bolt" onclick="togOne(this);chatScenario=\'silent\'">상대가 답이 없음</span>'
+      +'<span class="chip bolt" onclick="partnerCancel()">상대가 취소함</span></div>';
+  }
+
+  // 매칭 확정 → 채팅 바로 시작
+  function startChat(){
+    stopWait(); chatScenario='reply';
+    document.getElementById('mName').textContent='매칭 확정 ✅ · '+curMatch.name;
+    buildChat(true);
+    later(function(){ addMsg(chatLine('them','안녕하세요! 오늘 '+esc(curMatch.court)+' 잘 부탁드려요 🎾')); },500);
+    later(function(){ var i=document.getElementById('mInput'); if(i)i.focus(); },600);
+  }
+  // 수락 전에 바로 채팅으로 물어보기
+  function chatDirect(name,ntrp,court,fee){
+    clearSim(); stopWait(); chatScenario='reply';
+    curMatch={name:name,ntrp:ntrp,court:court,fee:fee||14000,init:name.charAt(0),direct:true};
+    document.getElementById('mName').textContent='채팅 · '+name+' (참여 전)';
+    buildChat(false);
+    document.getElementById('mAlt').innerHTML='<div class="altrow"><button class="btn btn-bolt" onclick="openChat(curMatch.name,curMatch.ntrp,curMatch.court,curMatch.fee)">이 모집방 참여하기</button></div>';
+    document.getElementById('modal').classList.add('show');
+    later(function(){ var i=document.getElementById('mInput'); if(i)i.focus(); },300);
+  }
+
+  function sendMsg(){
+    var i=document.getElementById('mInput'); if(!i)return;
+    var t=i.value.trim(); if(!t)return; i.value='';
+    addMsg(chatLine('me',esc(t)));
+    stopWait();
+    if(chatScenario==='silent'){ startNoReply(); return; }
+    addMsg('<div class="chatline" id="tp"><div class="cf">'+curMatch.init+'</div><div class="typing"><i></i><i></i><i></i></div></div>');
+    replyTimer=setTimeout(function(){
+      var tp=document.getElementById('tp'); if(tp)tp.remove();
+      if(curMatch.direct){ addMsg(chatLine('them','네, 편하게 물어보세요! 참여하시면 바로 확정해 드릴게요 🙂')); return; }
+      addMsg(chatLine('them','좋아요! 코트비 '+Math.round(curMatch.fee/2).toLocaleString()+'원 송금했습니다 ✅'));
+      document.getElementById('mFee').textContent=curMatch.fee.toLocaleString()+'원 → '+Math.round(curMatch.fee/2).toLocaleString()+'원';
+      document.getElementById('mSettle').style.display='block';
+    },1400);
+  }
+
+  // 무응답: 10분(데모 8초) 지나면 다른 사람 구하기 제안
+  function startNoReply(){
+    var left=NO_REPLY_DEMO, n=document.getElementById('waitNote');
+    function show(){ var real=Math.ceil(left/NO_REPLY_DEMO*NO_REPLY_MIN); if(n)n.textContent='답장 기다리는 중 · '+real+'분 남음 (지나면 다른 사람을 찾을 수 있어요)'; }
+    show();
+    waitTick=setInterval(function(){
+      left--; show();
+      if(left<=0){
+        stopWait(); document.getElementById('mSettle').style.display='none';
+        addMsg('<div class="sysmsg info"><b>⏱ '+esc(curMatch.name)+' 님이 '+NO_REPLY_MIN+'분째 답이 없어요</b>코트는 그대로 잡혀 있어요. 조금 더 기다리거나, 같은 조건으로 다른 사람을 바로 구할 수 있어요.</div>');
+        document.getElementById('mAlt').innerHTML='<div class="altrow"><button class="btn btn-ghost" onclick="waitMore()">조금 더 기다리기</button><button class="btn btn-bolt" onclick="rematch(\'무응답\')">다른 사람 구하기</button></div>';
+        push('alertpush','⏱','['+curMatch.name+' 님 무응답]',NO_REPLY_MIN+'분 동안 답이 없어요. 같은 조건으로 다른 사람을 구할 수 있어요.','다른 사람 구하기');
+      }
+    },1000);
+  }
+  function waitMore(){
+    document.getElementById('mAlt').innerHTML='';
+    chatScenario='reply';
+    document.getElementById('waitNote').textContent='조금 더 기다리는 중…';
+    later(function(){ addMsg(chatLine('them','앗 늦게 봤어요, 죄송해요! 오늘 갈게요 🙏')); document.getElementById('waitNote').textContent=''; },2000);
+  }
+
+  // 상대가 매칭을 취소했을 때
+  function partnerCancel(){
+    stopWait();
+    var tp=document.getElementById('tp'); if(tp)tp.remove();
+    addMsg('<div class="sysmsg"><b>🙅 '+esc(curMatch.name)+' 님이 매칭을 취소했어요</b>코트 예약은 그대로 유지돼요. 경기 3시간 이내 취소라 상대 매너 스코어에 반영되고, 송금한 코트비가 있으면 자동으로 돌려받아요.</div>');
+    document.getElementById('mSettle').style.display='none';
+    document.getElementById('mAlt').innerHTML='<div class="altrow"><button class="btn btn-ghost" onclick="passCourt()">코트를 대기 순번에 넘기기</button><button class="btn btn-bolt" onclick="rematch(\'취소\')">다른 사람 다시 구하기</button></div>';
+    push('alertpush','🙅','['+curMatch.name+' 님이 매칭 취소]','코트는 그대로예요. 같은 조건으로 바로 다시 구할 수 있어요.','다시 구하기');
+  }
+
+  // 같은 조건으로 다시 모집 → 새 파트너와 바로 채팅
+  function rematch(why){
+    stopWait();
+    var prev=curMatch.name, court=curMatch.court, fee=curMatch.fee;
+    var cand=POOL.filter(function(p){return p[0]!==prev;}); var pick=cand[Math.floor(Math.random()*cand.length)];
+    var n=6+Math.floor(Math.random()*5);
+    document.getElementById('mAlt').innerHTML='';
+    addMsg('<div class="sysmsg info"><b>🔁 같은 조건으로 다시 모집 중</b>'+esc(prev)+' 님 '+why+'으로 구력 ±0.5 대기자 '+n+'명에게 다시 알림을 보냈어요.</div>');
+    push('boltpush','⚡','[번개 재모집]','대기자 '+n+'명에게 다시 알림을 보냈어요. ('+court+')','전송 중');
+    later(function(){ push('boltpush','🙋',pick[0]+'님이 수락했어요',pick[1]+' · 바로 채팅방이 열려요.','상호 수락'); },1800);
+    later(function(){ openChat(pick[0],pick[1],court,fee); },2800);
+  }
+  // 코트를 버리지 않고 대기 순번 다음 사람에게
+  function passCourt(){
+    stopWait(); closeModal();
+    push('','🎟','[코트를 대기 순번에 넘겼어요]',curMatch.court+' · 대기 순번 1번에게 먼저 알림이 가요. 코트가 비지 않고 다음 사람이 이어서 써요.','');
+  }
+  // 모달 닫을 때 대기 타이머 정리
+  var _closeModal=closeModal;
+  closeModal=function(){ stopWait(); _closeModal(); };
+
+
+
+  // =====================================================================
+  //  첫 화면 날씨·미세먼지
+  //  키가 없으면 Open-Meteo(키 불필요), 키를 넣으면 기상청·에어코리아 공식 데이터로 바뀝니다.
+  // =====================================================================
+  // ▼▼▼ data.go.kr 인증키(Decoding)를 넣으면 공식 데이터로 전환 ▼▼▼
+  var WX_KEYS = {
+    kma: '9ac3c282798e8f4cf11a7046a64c29334d191effa95d246d25b3ce26da3305c2',        // 기상청_단기예보 조회서비스
+    airkorea: ''    // 한국환경공단_에어코리아_대기오염정보
+  };
+  var KMA_GRID = { nx: 62, ny: 126 };   // 올림픽공원(송파구) 기상청 격자 좌표
+  var AIR_STATION = '송파구';            // 에어코리아 측정소 이름
+  // ▲▲▲ 여기까지 ▲▲▲
+
+  var KMA_BASE = 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/';
+  var AIR_BASE = 'https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty';
+  var wxSource = '', aqSource = '';
+  function ymd(d){return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2);}
+  function setWxSrc(){
+    var t=[]; if(wxSource)t.push('날씨: '+wxSource); if(aqSource)t.push('미세먼지: '+aqSource);
+    document.getElementById('wxSrc').textContent=t.length?' · 출처 '+t.join(', ').replace(/날씨: |미세먼지: /g,'').split(', ').filter(function(v,i,a){return a.indexOf(v)===i;}).join('·'):'';
+  }
+  function kmaUrl(op,bd,bt){
+    return KMA_BASE+op+'?serviceKey='+encodeURIComponent(WX_KEYS.kma)+'&pageNo=1&numOfRows=1000&dataType=JSON&base_date='+bd+'&base_time='+bt+'&nx='+KMA_GRID.nx+'&ny='+KMA_GRID.ny;
+  }
+  function kmaItems(d){
+    if(!d.response||!d.response.body) throw new Error((d.response&&d.response.header&&d.response.header.resultMsg)||'응답 형식 오류');
+    var it=d.response.body.items.item; return Array.isArray(it)?it:[it];
+  }
+  function loadWeatherKMA(){
+    var now=new Date();
+    // 초단기실황: 매시 정각 자료, 40분 이후 제공
+    var n=new Date(now); if(n.getMinutes()<40) n.setHours(n.getHours()-1);
+    var ncstUrl=kmaUrl('getUltraSrtNcst',ymd(n),('0'+n.getHours()).slice(-2)+'00');
+    // 단기예보: 02·05·08·11·14·17·20·23시 발표, 10분 이후 제공
+    var v=new Date(now); v.setMinutes(v.getMinutes()-10);
+    var hs=[23,20,17,14,11,8,5,2], h=null; for(var i=0;i<hs.length;i++){ if(v.getHours()>=hs[i]){h=hs[i];break;} }
+    if(h===null){ v.setDate(v.getDate()-1); h=23; }
+    var fcstUrl=kmaUrl('getVilageFcst',ymd(v),('0'+h).slice(-2)+'00');
+    return Promise.all([fetch(ncstUrl).then(function(r){return r.json();}),fetch(fcstUrl).then(function(r){return r.json();})]).then(function(res){
+      var obs={}; kmaItems(res[0]).forEach(function(it){obs[it.category]=it.obsrValue;});
+      var fc=kmaItems(res[1]), today=ymd(now), nowHM=('0'+now.getHours()).slice(-2)+'00';
+      var maxP=0,maxH=now.getHours(),sky=null;
+      fc.forEach(function(it){
+        if(it.fcstDate!==today||it.fcstTime<nowHM) return;
+        if(it.category==='POP'&&+it.fcstValue>maxP){maxP=+it.fcstValue;maxH=+it.fcstTime.slice(0,2);}
+        if(it.category==='SKY'&&sky===null) sky=it.fcstValue;   // 지금과 가장 가까운 시각의 하늘상태
+      });
+      sky=sky||'1';
+      var pty=+obs.PTY||0, info;
+      if(pty===1||pty===5) info=['🌧️','비']; else if(pty===2||pty===6) info=['🌨️','비/눈']; else if(pty===3||pty===7) info=['🌨️','눈'];
+      else info= sky==='1'?['☀️','맑음'] : sky==='3'?['⛅','구름 많음'] : ['☁️','흐림'];
+      document.getElementById('wxIcon').textContent=info[0];
+      document.getElementById('wxTemp').textContent=Math.round(+obs.T1H)+'°';
+      document.getElementById('wxDesc').textContent='올림픽공원 현재 '+info[1]+' · 습도 '+obs.REH+'%';
+      fillRain(maxP,maxH);
+      document.getElementById('wxStat').textContent='LIVE · '+hhmm(now)+' 기준 · 기상청 초단기실황·단기예보';
+      wxSource='기상청'; setWxSrc();
+    });
+  }
+  function fillRain(maxP,maxH){
+    var sub=document.getElementById('wxSub');
+    if(maxP>=60){ sub.innerHTML='🔴 <b style="color:var(--alert)">'+maxH+'시경 강수확률 '+maxP+'%</b> · 실외 코트 예약은 우천 취소 규정을 확인하세요'; wxRainMsg=maxH+'시경 강수확률 '+maxP+'%로 비 예보가 있습니다.'; }
+    else if(maxP>=30){ sub.innerHTML='🟡 오늘 강수확률 최대 '+maxP+'% · 우산을 챙기세요'; wxRainMsg='오늘 강수확률 최대 '+maxP+'%입니다.'; }
+    else { sub.innerHTML='✅ 오늘은 비 소식이 거의 없어요 (최대 '+maxP+'%)'; wxRainMsg='오늘 강수 가능성은 낮습니다('+maxP+'%).'; }
+  }
+  function loadAirKorea(){
+    var url=AIR_BASE+'?serviceKey='+encodeURIComponent(WX_KEYS.airkorea)+'&returnType=json&numOfRows=1&pageNo=1&stationName='+encodeURIComponent(AIR_STATION)+'&dataTerm=DAILY&ver=1.0';
+    return fetch(url).then(function(r){return r.json();}).then(function(d){
+      var it=d.response.body.items[0], pm10=+it.pm10Value, pm25=+it.pm25Value;
+      if(isNaN(pm10)||isNaN(pm25)) throw new Error('측정값 없음');
+      var lv=aqGrade(pm10,pm25);
+      var L=[['좋음','#00e0a4','야외 운동하기 좋아요 👍'],['보통','#9fd04b','야외 운동 무난해요'],['나쁨','#ffb020','민감군은 실내 권장'],['매우나쁨','#ff5a5a','야외 운동 자제하세요 ⚠️']][lv];
+      var g=document.getElementById('aqGrade'); g.textContent=L[0]; g.style.color=L[1];
+      document.getElementById('aqVal').textContent='PM10 '+pm10+' · PM2.5 '+pm25;
+      document.getElementById('aqMsg').textContent=L[2]+' ('+AIR_STATION+' 측정소 '+String(it.dataTime).slice(11,16)+')';
+      aqSource='에어코리아'; setWxSrc();
+    });
+  }
+  function refreshWx(){
+    var omW=function(){ loadWeather(); wxSource='Open-Meteo'; setWxSrc(); };
+    if(WX_KEYS.kma) loadWeatherKMA().catch(function(e){ console.warn('기상청 연결 실패, Open-Meteo로 대체:',e); omW(); });
+    else omW();
+  }
+  function refreshAir(){
+    var omA=function(){ loadAir(); aqSource='Open-Meteo'; setWxSrc(); };
+    if(WX_KEYS.airkorea) loadAirKorea().catch(function(e){ console.warn('에어코리아 연결 실패, Open-Meteo로 대체:',e); omA(); });
+    else omA();
+  }
+  refreshWx(); refreshAir();
+  document.getElementById('nowTime').textContent=hhmm(new Date())+' 기준';
+  setInterval(refreshWx,600000); setInterval(refreshAir,600000);
+
+
+
+  // =====================================================================
+  //  올림픽테니스장 이용 현황 — 한국체육산업개발 「테니스장 이용 정보」 API (odcloud)
+  //  · 첫 화면: 이번 달 예약 경쟁도 (2023–2025 같은 달 평균 ÷ 월 평균)
+  //  · 마이 탭: 최근 월 이용자 수 카드
+  // =====================================================================
+  var USE_API = {
+    key: '9ac3c282798e8f4cf11a7046a64c29334d191effa95d246d25b3ce26da3305c2',
+    base: 'https://api.odcloud.kr/api/15133891/v1/',
+    years: {  // data.go.kr Swagger의 연도별 주소
+      '2023': 'uddi:cc3369e0-e183-4b8c-8919-939819fad3cc',
+      '2024': 'uddi:60e2757c-31bc-4b59-a5c8-a6f7b16295c4',
+      '2025': 'uddi:727042a0-87e3-4bd0-9d33-e3f97e00bba6'
+    }
+  };
+  // API를 못 부를 때 쓰는 값 (같은 데이터 파일 기준)
+  var USE_FALLBACK = {
+    monthAvg: [31208,29092,25965,16231,23645,20183,16653,16748,8328,12040,18673,29736],   // 1~12월 일일입장 3년 평균
+    latest: { month:'2025년 12월', daily:19100, member:719, year:'2025', yearDaily:237868 }
+  };
+  var USE_STATE = null;
+
+  function fmtMan(n){ return n>=10000 ? (Math.round(n/1000)/10)+'만 명' : Number(n).toLocaleString()+'명'; }
+  function showUse(v,src){
+    if(!document.getElementById('useDaily')) return;   // 이용 현황 카드는 화면에서 뺐음 (경쟁도 계산만 사용)
+    document.getElementById('useDaily').textContent=fmtMan(v.daily);
+    document.getElementById('useMember').textContent=Number(v.member).toLocaleString()+'명';
+    document.getElementById('useYear').textContent=fmtMan(v.yearDaily);
+    document.getElementById('useMonthLbl').textContent=v.month.replace(/^\d+년 /,'')+' 일일입장';
+    document.getElementById('useYearLbl').textContent=v.year+'년 누적';
+    document.getElementById('useSrc').textContent=src;
+  }
+  function updateCompete(){
+    var box=document.getElementById('compete'); if(!box||!USE_STATE) return;
+    var tennisOn=document.querySelector('.sport.on[data-sp="t"]');
+    if(!tennisOn){ box.style.display='none'; return; }
+    var avg=USE_STATE.monthAvg, all=avg.reduce(function(a,b){return a+b;},0)/12;
+    var m=new Date().getMonth(), r=avg[m]/all, mm=(m+1)+'월', msg, cls='';
+    if(r>=1.2){ cls='hi'; msg='🔥 <b>'+mm+'은 예약 경쟁이 높은 달이에요.</b> 평소보다 이용자가 약 '+r.toFixed(1)+'배 많아요. 빈자리 알림을 켜 두세요.'; }
+    else if(r>=0.8){ msg='⚖️ <b>'+mm+'은 예약 경쟁이 보통인 달이에요.</b> 인기 시간대는 금방 차니 알림을 켜 두면 좋아요.'; }
+    else { cls='lo'; msg='🍃 <b>'+mm+'은 이용 실적이 적은 달이에요.</b> 대회나 공사로 코트를 닫는 날이 있을 수 있으니 운영 일정을 확인하세요.'; }
+    box.className='compete'+(cls?' '+cls:''); box.style.display='block';
+    document.getElementById('competeMsg').innerHTML=msg;
+    document.getElementById('competeSrc').textContent='올림픽테니스장 '+USE_STATE.years+' 같은 달 이용자 기준 · '+USE_STATE.src;
+  }
+  function loadUse(){
+    var yrs=Object.keys(USE_API.years);
+    Promise.all(yrs.map(function(y){
+      var url=USE_API.base+USE_API.years[y]+'?page=1&perPage=200&returnType=JSON&serviceKey='+encodeURIComponent(USE_API.key);
+      return fetch(url,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+        .then(function(d){ return (d.data||[]).filter(function(x){return x['시작일'];}); });
+    })).then(function(lists){
+      var rows=[].concat.apply([],lists); if(!rows.length) throw new Error('데이터 0건');
+      // 월별 3년 평균 (일일입장)
+      var sum=new Array(12).fill(0), cnt=new Array(12).fill(0);
+      rows.forEach(function(x){ if(x['구분']!=='일일입장')return; var mi=+String(x['시작일']).slice(5,7)-1; sum[mi]+=(+x['이용자수']||0); cnt[mi]++; });
+      var monthAvg=sum.map(function(v,i){return cnt[i]?v/cnt[i]:USE_FALLBACK.monthAvg[i];});
+      // 최근 월
+      var last=rows.map(function(x){return x['시작일'];}).sort().pop(), yr=last.slice(0,4);
+      var pick=function(g){ var r=rows.filter(function(x){return x['시작일']===last&&x['구분']===g;})[0]; return r?+r['이용자수']:0; };
+      var yearDaily=rows.filter(function(x){return x['구분']==='일일입장'&&String(x['시작일']).slice(0,4)===yr;}).reduce(function(a,x){return a+(+x['이용자수']||0);},0);
+      showUse({month:yr+'년 '+(+last.slice(5,7))+'월', daily:pick('일일입장'), member:pick('월회원'), year:yr, yearDaily:yearDaily},'한국체육산업개발 API · 실데이터');
+      USE_STATE={monthAvg:monthAvg, years:yrs[0]+'–'+yrs[yrs.length-1], src:'한국체육산업개발 테니스장 이용 정보 API'};
+      updateCompete();
+    }).catch(function(e){
+      console.warn('테니스장 이용 정보 API 연결 실패, 파일 값으로 표시:', e);
+      showUse(USE_FALLBACK.latest,'한국체육산업개발 데이터 (2025 파일 기준)');
+      USE_STATE={monthAvg:USE_FALLBACK.monthAvg, years:'2023–2025', src:'한국체육산업개발 테니스장 이용 정보 (파일 기준)'};
+      updateCompete();
+    });
+  }
+  loadUse();
+
+
+
+  // =====================================================================
+  //  한국체육산업개발 파일 데이터 반영
+  // =====================================================================
+  // ① 주차장 혼잡도 정보 (2025.2.12~2026.8.12) — 구역별 [원활, 혼잡, 만차] 기록 수
+  var LOT_HIST = {"P1A":[27,20,18],"P1B":[31,23,21],"P2":[33,22,26],"P4":[16,29,31],"P5":[13,30,32],"P6":[18,29,35],"P7":[17,8,17],"P8":[12,24,25],"P9":[13,18,19],"P10":[8,12,12],"P11":[9,24,27]};
+  function lotScore(h){ var t=h[0]+h[1]+h[2]; return (h[0]*0.3+h[1]*0.7+h[2]*1.0)/t; }
+  (function renderLotHist(){
+    var el=document.getElementById('lotHist');
+    var keys=Object.keys(LOT_HIST).sort(function(a,b){return LOT_HIST[b][2]-LOT_HIST[a][2];});
+    var html='<div class="hlegend"><span><i style="background:#ff5a6e"></i>만차</span><span><i style="background:#ffb020"></i>혼잡</span><span><i style="background:#00e0a4"></i>원활</span></div>';
+    keys.forEach(function(k,i){
+      var h=LOT_HIST[k], t=h[0]+h[1]+h[2];
+      html+='<div class="hrow'+(i<3?' hot':'')+'"><span class="hname">'+k+'</span><span class="hbar">'
+        +'<i style="width:'+(h[2]/t*100)+'%;background:#ff5a6e"></i><i style="width:'+(h[1]/t*100)+'%;background:#ffb020"></i><i style="width:'+(h[0]/t*100)+'%;background:#00e0a4"></i>'
+        +'</span><span class="hcnt">만차 '+h[2]+'회</span></div>';
+    });
+    if(el) el.innerHTML=html;
+    // 실시간 구역별 추정 가중치를 실제 만차 비율로 교체 (데이터에 있는 구역만)
+    var all=[0,0,0]; Object.keys(LOT_HIST).forEach(function(k){for(var j=0;j<3;j++)all[j]+=LOT_HIST[k][j];});
+    var base=lotScore(all);
+    var map={lotP1:[LOT_HIST.P1A,LOT_HIST.P1B], lotP2:[LOT_HIST.P2], lotP5:[LOT_HIST.P5]};
+    Object.keys(map).forEach(function(id){
+      var l=document.getElementById(id); if(!l)return;
+      var s=[0,0,0]; map[id].forEach(function(h){for(var j=0;j<3;j++)s[j]+=h[j];});
+      l.dataset.w=(lotScore(s)/base).toFixed(2);
+      l.title='실제 만차 기록 '+s[2]+'회 / '+(s[0]+s[1]+s[2])+'건 반영';
+    });
+    if(typeof parkPctLive==='number') recalcLots(parkPctLive);
+  })();
+
+  // ② 올림픽공원 입출차 정보 (2024.7) — 시간대별 주차 중 차량 수(일평균)
+  var OCC_BY_HOUR = {6:415,7:405,8:432,9:760,10:895,11:848,12:676,13:670,14:773,15:798,16:755,17:692,18:655,19:654,20:622,21:398,22:112};
+  (function renderOcc(){
+    var el=document.getElementById('occBars'); if(!el)return;
+    var mx=895, html='<div class="obars">';
+    Object.keys(OCC_BY_HOUR).forEach(function(h){
+      var v=OCC_BY_HOUR[h], pk=(v>=840);
+      html+='<div title="'+h+'시 · 약 '+v+'대"><i class="'+(pk?'pk':'')+'" style="height:'+Math.round(v/mx*80)+'px"></i><span>'+((h%3===0)?h:'')+'</span></div>';
+    });
+    el.innerHTML=html+'</div><p class="tiny" style="margin-top:6px">파란 막대가 가장 붐비는 시간(오전 10~11시, 약 900대). 오후 3시가 두 번째로 많아요.</p>';
+  })();
+
+  // ③ 공원 공지 (올림픽공원 핫뉴스 정보, 방문객 관련만)
+  var PARK_NEWS = [
+    ['88잔디마당 잔디 환경개선 공사 일정 변경 안내','2026-02-25','2027-03-31','https://www.ksponco.or.kr/olympicpark/board.es?mid=a20601000000&bid=0045&list_no=83220&act=view'],
+    ['올림픽공원 주차장 이용 및 요금 안내','2026-06-12','2026-07-31','https://www.ksponco.or.kr/olympicpark/board.es?mid=a20601000000&bid=0045&list_no=84077&act=view'],
+    ['한얼광장 자전거 대여소 임시 운영 중단','2026-06-19','2026-06-21','https://www.ksponco.or.kr/olympicpark/board.es?mid=a20601000000&bid=0045&list_no=84219&act=view'],
+    ['2026년 올림픽공원 버스킹 안내','2026-05-20','2026-10-31','https://www.ksponco.or.kr/olympicpark/board.es?mid=a20601000000&bid=0045&list_no=83904&act=view']
+  ];
+  (function renderNews(){
+    var el=document.getElementById('parkNews'); if(!el)return;
+    var today=new Date().toISOString().slice(0,10);
+    var act=PARK_NEWS.filter(function(n){return n[2]>=today;}), past=PARK_NEWS.filter(function(n){return n[2]<today;}).slice(0,Math.max(0,3-act.length));
+    el.innerHTML=act.concat(past).map(function(n){
+      var on=n[2]>=today;
+      return '<a class="newsrow" href="'+n[3]+'" target="_blank" rel="noopener"><span>'+n[0]+'<small>'+n[1]+' ~ '+n[2]+'</small></span><span class="ntag'+(on?'':' old')+'">'+(on?'진행 중':'지난 공지')+'</span></a>';
+    }).join('');
+  })();
+
+  // ④ 온라인 강습 동영상 — 혼자 치기 + 수영 선택 시
+  var SWIM_VIDS = [
+    ['자유형','https://www.ksponco.or.kr/onlinesports/view?mid=b60200000000&c_type=videos&listNo=275&siteCg=OSC1001&sportCg=OSC2001'],
+    ['평영','https://www.ksponco.or.kr/onlinesports/view?mid=b60200000000&c_type=videos&listNo=288&siteCg=OSC1001&sportCg=OSC2001'],
+    ['배영','https://www.ksponco.or.kr/onlinesports/view?mid=b60200000000&c_type=videos&listNo=276&siteCg=OSC1001&sportCg=OSC2001'],
+    ['접영','https://www.ksponco.or.kr/onlinesports/view?mid=b60200000000&c_type=videos&listNo=289&siteCg=OSC1001&sportCg=OSC2001'],
+    ['생존수영','https://www.ksponco.or.kr/onlinesports/view?mid=b60200000000&c_type=videos&listNo=273&siteCg=OSC1001&sportCg=OSC2001']
+  ];
+  document.getElementById('vidLinks').innerHTML=SWIM_VIDS.map(function(v){return '<a href="'+v[1]+'" target="_blank" rel="noopener">▶ '+v[0]+'</a>';}).join('');
+  function updateSwimVid(){
+    var on=document.querySelector('.sport.on[data-sp="s"]');
+    document.getElementById('swimVid').style.display=(on&&homeMode==='solo')?'block':'none';
+  }
+  var _refreshSlots=refreshSlots;
+  refreshSlots=function(){ _refreshSlots(); updateSwimVid(); if(typeof updateCompete==='function') updateCompete(); };
+  updateSwimVid();
+
+  // ⑤ 강수일수 평년값 (기상청 2016–2025) — 서울 / 전국
+  var RAIN_SEOUL = [6.6,5.9,6.8,8.0,8.9,10.1,15.1,14.0,9.5,6.9,7.1,8.7];
+  var RAIN_KOREA = [6.2,6.2,7.5,8.0,8.8,9.8,14.0,12.6,10.8,7.8,6.5,6.6];
+  (function(){
+    var m=new Date().getMonth();
+    var el=document.getElementById('rainNorm');
+    if(RAIN_SEOUL[m]>=12){  // 비 오는 날이 특히 많은 달(7·8월)에만 행동 안내
+      el.textContent='☔ '+(m+1)+'월은 서울에 평균 '+RAIN_SEOUL[m]+'일 비가 오는 달이에요. 실외 코트를 예약했다면 우천 알림을 켜 두세요. (기상청 평년값)';
+      el.style.display='block';
+    } else { el.style.display='none'; }
+  })();
+
+
+
+  // ===== 웹앱(PWA): 오프라인 대응 + 설치 버튼 =====
+  if('serviceWorker' in navigator && location.protocol==='https:'){
+    window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(e){console.warn('서비스워커 등록 실패',e);}); });
+  }
+  var deferredInstall=null;
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault(); deferredInstall=e;
+    var b=document.getElementById('installBtn'); if(b) b.style.display='block';
+  });
+  document.getElementById('installBtn').addEventListener('click',function(){
+    if(!deferredInstall) return;
+    deferredInstall.prompt();
+    deferredInstall.userChoice.finally(function(){ deferredInstall=null; document.getElementById('installBtn').style.display='none'; });
+  });
+  window.addEventListener('appinstalled',function(){ var b=document.getElementById('installBtn'); if(b) b.style.display='none'; });
+
+
+
+  // =====================================================================
+  //  공식 예약 페이지에서 돌아오면 "예약하셨나요?" 확인
+  //  (공식 사이트가 완료 신호를 주지 않아서, 돌아오는 순간 사용자에게 직접 묻는 방식)
+  // =====================================================================
+  var pendingBook=null, pendTimer=null;
+  function markPending(info, sp, court){
+    var fromQueue=!!(document.getElementById('qModal')&&document.getElementById('qModal').classList.contains('show'));
+    pendingBook={info:info, sp:sp||'', court:court||'', fromQueue:fromQueue, ts:Date.now()};
+    try{ sessionStorage.setItem('cp_pending', JSON.stringify(pendingBook)); }catch(e){}
+    clearTimeout(pendTimer);
+    pendTimer=setTimeout(function(){ if(!document.hidden) askBooked(); },15000);  // 새 탭이 안 열렸을 때 대비
+  }
+  function askBooked(){
+    if(!pendingBook) return;
+    if(Date.now()-pendingBook.ts<2500) return;     // 너무 빨리 돌아오면 묻지 않음
+    clearTimeout(pendTimer);
+    document.getElementById('bookInfo').textContent=pendingBook.info||'공식 예약 페이지';
+    document.getElementById('bookNext').innerHTML='';
+    document.querySelector('#bookModal .bk-btns').style.display='flex';
+    document.getElementById('bookModal').classList.add('show');
+  }
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) askBooked(); });
+  window.addEventListener('focus',askBooked);
+
+  function bookDone(){
+    var b=pendingBook||{}; pendingBook=null; try{ sessionStorage.removeItem('cp_pending'); }catch(e){}
+    var title=b.court||(b.info||'').split(' ').slice(0,3).join(' ');
+    // 예약 완료 메시지
+    push('','✅','[예약 완료] '+title,(b.info||'')+' · 코트핑에 기록했어요. 이용 시간 전에 날씨와 이동 안내를 알려 드릴게요.','');
+    saveMyBook(b);
+    if(b.fromQueue && typeof window.qWin==='function'){ window.qWin(); }
+    document.querySelector('#bookModal .bk-btns').style.display='none';
+    var pair=(b.sp==='t'||b.sp==='b'||b.sp==='p'), withMode=(typeof homeMode!=='undefined'&&homeMode==='with');
+    document.getElementById('bookNext').innerHTML = (pair&&withMode)
+      ? '<div class="bk-next">🎾 <b>예약 완료!</b> 같이 칠 사람을 찾아볼까요? 구력이 맞는 대기자에게 번개 모집 알림을 보내요.<button class="btn btn-bolt" onclick="bookToMatch()">⚡ 파트너 찾기</button></div>'
+      : '<div class="bk-next">🎾 <b>예약 완료!</b> 갈 때 지하철과 자가용 중 어떤 게 나은지 확인해 보세요.<button class="btn btn-ghost" onclick="bookToPark()">🚇 방문 안내 보기</button></div>';
+  }
+  function bookFail(){
+    var b=pendingBook||{}; pendingBook=null; try{ sessionStorage.removeItem('cp_pending'); }catch(e){}
+    document.querySelector('#bookModal .bk-btns').style.display='none';
+    document.getElementById('bookNext').innerHTML='<div class="bk-next">괜찮아요. <b>빈자리 알림은 계속 켜 둘게요.</b> 이미 마감됐다면 대기 순번을 신청해 두면 다음 취소표 때 먼저 알려 드려요.<button class="btn btn-ghost" onclick="closeBook()">확인</button></div>';
+    push('alertpush','🔔','빈자리 알림 유지 중',(b.info?b.info+' · ':'')+'다음 취소표가 나오면 바로 알려 드릴게요.','');
+  }
+  function bookLater(){ closeBook(); }
+  function closeBook(){ document.getElementById('bookModal').classList.remove('show'); }
+  function bookToMatch(){ closeBook(); goTab('match'); if(typeof fireBolt==='function') setTimeout(fireBolt,400); }
+  function bookToPark(){ closeBook(); goTab('park'); }
+
+  // 홈 화면 "내 예약" 카드
+  function saveMyBook(b){
+    var v={t:(b.court||'예약한 코트'), s:(b.info||'')};
+    try{ localStorage.setItem('cp_mybook', JSON.stringify(v)); }catch(e){}
+    showMyBook(v);
+  }
+  function showMyBook(v){
+    if(!v) return;
+    document.getElementById('myBookT').textContent='내 예약 · '+v.t;
+    document.getElementById('myBookS').textContent=v.s;
+    document.getElementById('myBook').style.display='flex';
+  }
+  function clearMyBook(){ try{ localStorage.removeItem('cp_mybook'); }catch(e){} document.getElementById('myBook').style.display='none'; }
+  try{ showMyBook(JSON.parse(localStorage.getItem('cp_mybook')||'null')); }catch(e){}
+  try{ var pb=JSON.parse(sessionStorage.getItem('cp_pending')||'null'); if(pb){ pendingBook=pb; pendingBook.ts=0; setTimeout(askBooked,800); } }catch(e){}
+
+
+
+  // =====================================================================
+  //  UX 정리: 날씨 한 줄 요약 · 출발지 · 구력 풀이 · 빈자리 시트 · 마이 종목 연동
+  // =====================================================================
+  // ① 날씨 한 줄 요약
+  function buildWxSum(){
+    var t=function(id){var e=document.getElementById(id);return e?e.textContent.trim():'';};
+    var icon=t('wxIcon'), temp=t('wxTemp'), desc=t('wxDesc'), sub=t('wxSub'), aq=t('aqGrade'), sun=t('sunVal');
+    var cond=(desc.match(/현재\s*([^·]+)/)||[])[1]; cond=cond?cond.trim():'';
+    var rain=(sub.match(/(\d+)%/)||[])[1];
+    var parts=[];
+    if(/\d/.test(temp)) parts.push(icon+' '+temp+(cond?' '+cond:''));
+    if(rain) parts.push('비 '+rain+'%');
+    if(aq&&aq!=='—'&&aq!=='연동') parts.push('미세먼지 '+aq);
+    if(/\d/.test(sun)) parts.push('일몰 '+sun);
+    document.getElementById('wxSum').textContent=parts.length?parts.join(' · '):'날씨 정보를 불러오지 못했어요';
+  }
+  new MutationObserver(function(){ clearTimeout(window._wxT); window._wxT=setTimeout(buildWxSum,150); })
+    .observe(document.querySelector('.wxbody'),{subtree:true,childList:true,characterData:true});
+  setTimeout(buildWxSum,2500);
+
+  // ② 출발지 선택 (예상 시간)
+  var ORIGINS = {
+    jamsil:  { name:'잠실역',   sub:10, car:10 },
+    gangnam: { name:'강남역',   sub:30, car:30 },
+    konkuk:  { name:'건대입구', sub:20, car:20 }
+  };
+  var curOrigin = ORIGINS.jamsil;
+  var PARK_LL = [37.5206, 127.1215];
+  function pickOrigin(el){
+    var key=el.dataset.o;
+    if(key==='me'){
+      if(!navigator.geolocation){ push('alertpush','📍','위치를 쓸 수 없어요','이 기기에서는 위치 정보를 지원하지 않아요.',''); return; }
+      navigator.geolocation.getCurrentPosition(function(p){
+        var R=6371, toR=Math.PI/180, dLa=(p.coords.latitude-PARK_LL[0])*toR, dLo=(p.coords.longitude-PARK_LL[1])*toR;
+        var h=Math.sin(dLa/2)**2+Math.cos(PARK_LL[0]*toR)*Math.cos(p.coords.latitude*toR)*Math.sin(dLo/2)**2;
+        var km=2*R*Math.asin(Math.sqrt(h));
+        curOrigin={ name:'내 위치(약 '+km.toFixed(1)+'km)', sub:Math.round(8+km*2.6), car:Math.round(4+km*2.0) };
+        setOriginUI(el); updateCompare();
+      },function(){ push('alertpush','📍','위치 권한이 필요해요','브라우저에서 위치 권한을 허용하면 내 위치 기준으로 계산해요.',''); },{timeout:8000});
+      return;
+    }
+    curOrigin=ORIGINS[key]; setOriginUI(el); updateCompare();
+  }
+  function setOriginUI(el){
+    document.querySelectorAll('#originSeg .chip').forEach(function(c){c.classList.toggle('on',c===el);});
+    document.getElementById('originNote').textContent=curOrigin.name+' 출발 기준 예상 시간이에요. 실제 교통 상황에 따라 달라질 수 있어요.';
+  }
+  updateCompare();
+
+  // ③ 구력 쉬운 풀이 (테니스 NTRP / 배드민턴·탁구 급수)
+  var NTRP_DESC={2:'입문 · 라켓을 처음 잡아요',2.5:'초급 · 기본 스트로크, 짧은 랠리',3:'구력 1~2년 · 랠리 가능',3.5:'중급 · 방향 조절, 복식 경기',4:'중상급 · 안정적인 서브와 전술',4.5:'상급 · 대회 출전 수준'};
+  function lvlWord(v){ return v<=2.5?'초급':v<=3.5?'중급':'상급'; }
+  function selSports(){ return [].map.call(document.querySelectorAll('.sport.on'),function(b){return b.dataset.sp;}); }
+  function updateLevelUI(){
+    var v=+document.querySelector('.cond input[type=range]').value, sp=selSports();
+    var lbl=document.getElementById('lvlLbl'), val=document.getElementById('ntrp'), d=document.getElementById('ntrpDesc');
+    if(sp.indexOf('t')>-1){ lbl.textContent='내 구력 (NTRP)'; val.textContent=v.toFixed(1); d.textContent='NTRP '+v.toFixed(1)+' · '+NTRP_DESC[v]; }
+    else { lbl.textContent='내 실력'; val.textContent=lvlWord(v); d.textContent=(sp.indexOf('b')>-1||sp.indexOf('p')>-1)?'배드민턴·탁구는 초급·중급·상급으로 매칭해요':'실력에 맞는 강좌를 추천해요'; }
+  }
+  sumCond=function(){
+    var fac=[].map.call(document.querySelectorAll('#facSeg .chip.on'),function(c){return c.textContent;});
+    var tim=[].map.call(document.querySelectorAll('#timeSeg .chip.on'),function(c){return c.textContent;});
+    var f=fac.length?fac[0]+(fac.length>1?' 외 '+(fac.length-1)+'곳':''):'시설 전체';
+    updateLevelUI();
+    var v=+document.querySelector('.cond input[type=range]').value;
+    var lv=selSports().indexOf('t')>-1?'NTRP '+v.toFixed(1):lvlWord(v);
+    document.getElementById('condSum').textContent=f+' · '+(tim.length?tim.join(', '):'시간 무관')+' · '+lv;
+  };
+
+  // ④ 빈자리 눌렀을 때: 공식 예약 / 예약 완료 → 다음 단계
+  var curSlot=null;
+  function openSlot(el){
+    var court=el.querySelector('b').textContent, info=court+' '+el.querySelector('.info span').textContent, sp=el.dataset.sp;
+    curSlot={court:court, info:info, sp:sp};
+    document.getElementById('slotTitle').textContent=court;
+    document.getElementById('slotInfo').textContent=el.querySelector('.info span').textContent;
+    var pair=(sp==='t'||sp==='b'||sp==='p');
+    document.getElementById('slotDoneBtn').textContent=pair?'✅ 예약 완료했어요 · 파트너 구하기':'✅ 예약 완료했어요 · 방문 안내 보기';
+    document.getElementById('slotModal').classList.add('show');
+  }
+  function closeSlot(){ document.getElementById('slotModal').classList.remove('show'); }
+  function slotGo(){ if(!curSlot)return; closeSlot(); openOfficial(curSlot.info, curSlot.sp, curSlot.court); }
+  function slotDone(){
+    if(!curSlot)return; var b=curSlot; closeSlot();
+    pendingBook=null; try{ sessionStorage.removeItem('cp_pending'); }catch(e){}
+    push('','✅','[예약 완료] '+b.court, b.info+' · 코트핑에 기록했어요.','');
+    saveMyBook(b);
+    if(b.sp==='t'||b.sp==='b'||b.sp==='p'){ goTab('match'); setTimeout(fireBolt,500); }
+    else { goTab('park'); }
+  }
+
+  // ⑤ 마이 탭: 고른 종목에 맞춰 프로필·강좌 바꾸기 (강좌는 한국체육산업개발 강좌 정보 기준)
+  var SP_INFO={
+    t:{name:'테니스', ic:'🎾', course:'테니스 강좌 · 올림픽테니스장'},
+    b:{name:'배드민턴', ic:'🏸', course:'배드민턴 강좌 · 올림픽공원스포츠센터'},
+    p:{name:'탁구', ic:'🏓', course:'탁구 강좌 · 올림픽공원스포츠센터'},
+    s:{name:'수영', ic:'🏊', course:'수영 강좌 · 올림픽수영장'},
+    g:{name:'골프', ic:'⛳', course:'골프 강좌 · 올림픽공원스포츠센터'}
+  };
+  function syncProfile(){
+    var sp=selSports(), k=['t','b','p','s','g'].filter(function(x){return sp.indexOf(x)>-1;})[0]||'t', inf=SP_INFO[k];
+    var v=+document.querySelector('.cond input[type=range]').value;
+    document.getElementById('profTitle').textContent='내 '+inf.name+' 프로필';
+    document.getElementById('profLvlL').textContent=(k==='t')?'NTRP 구력':(k==='b'||k==='p')?'급수':inf.name+' 실력';
+    document.getElementById('profLvlV').textContent=(k==='t')?v.toFixed(1):lvlWord(v);
+    document.getElementById('courseIc').textContent=inf.ic;
+    document.getElementById('courseName').textContent=inf.course;
+  }
+  var _rs2=refreshSlots;
+  refreshSlots=function(){ _rs2(); try{ updateLevelUI(); syncProfile(); }catch(e){} };
+  var _sc2=sumCond;
+  sumCond=function(){ _sc2(); try{ syncProfile(); }catch(e){} };
+  sumCond(); refreshSlots();
+
+
+  // =====================================================================
+  //  단계형 첫 화면: ① 혼자/같이 → ② 종목 → ③ 메인
+  // =====================================================================
+  var SP_NAME={t:'테니스',b:'배드민턴',p:'탁구',s:'수영',g:'골프연습'};
+  function choiceText(){
+    var sp=selSports().map(function(k){return SP_NAME[k];});
+    return (homeMode==='with'?'🤝 같이 치기':'🙋 혼자 치기')+' · '+(sp.length?sp.join(', '):'종목 미선택');
+  }
+  function showStep(name){
+    ['start','sport','main'].forEach(function(n){
+      var el=document.getElementById('step'+n.charAt(0).toUpperCase()+n.slice(1)); if(el) el.hidden=(n!==name);
+    });
+    document.body.classList.toggle('onb', name!=='main');
+    document.body.classList.toggle('onb-start', name==='start');
+    var sc=document.getElementById('screens'); if(sc) sc.scrollTop=0;
+    if(name==='sport'){
+      document.getElementById('stepSportSub').textContent=homeMode==='with'?'같이 치기 · 빈자리에 더해 구력 맞는 파트너까지 찾아요':'혼자 치기 · 빈자리만 알려 드려요';
+      updateNext();
+    }
+    if(name==='main'){
+      document.getElementById('choiceTxt').textContent=choiceText();
+      try{ localStorage.setItem('cp_onb', JSON.stringify({mode:homeMode, sports:selSports()})); }catch(e){}
+      refreshSlots();
+    }
+  }
+  function updateNext(){ var b=document.getElementById('sportNext'); if(b) b.disabled=!selSports().length; }
+  var _rs3=refreshSlots;
+  refreshSlots=function(){ _rs3(); updateNext(); var c=document.getElementById('choiceTxt'); var m=document.getElementById('stepMain'); if(c&&m&&!m.hidden) c.textContent=choiceText(); };
+
+  // 이전에 고른 적이 있으면 바로 메인으로, 처음이면 첫 질문부터
+  (function(){
+    var saved=null; try{ saved=JSON.parse(localStorage.getItem('cp_onb')||'null'); }catch(e){}
+    if(saved){
+      var m=document.querySelector('.mode[data-mode="'+saved.mode+'"]'); if(m) pickMode(m);
+      document.querySelectorAll('.sport').forEach(function(b){ b.classList.toggle('on', saved.sports.indexOf(b.dataset.sp)>-1 && !b.disabled); });
+      showStep('start');
+    } else {
+      document.querySelectorAll('.mode').forEach(function(m){ m.classList.remove('on'); m.setAttribute('aria-checked','false'); });
+      showStep('start');
+    }
+  })();
+
+</script>
+</body>
+</html>
